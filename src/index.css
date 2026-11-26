@@ -1,0 +1,12 @@
+:root {
+    --main-background-color: rgb(27, 27, 30);
+    --secondary-background-color: rgb(40, 40, 43);
+    --third-background-color: rgb(70, 70, 70);
+}
+
+body {
+    margin: 0;
+    font-family: Calibri, 'Gill Sans', 'Gill Sans MT', 'Trebuchet MS', sans-serif;
+    /* color: white; */
+    background-color: var(--main-background-color);
+}

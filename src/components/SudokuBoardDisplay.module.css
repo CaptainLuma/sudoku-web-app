@@ -1,0 +1,92 @@
+.sudokuBoard {
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    grid-template-rows: repeat(9, minmax(0, 1fr));
+
+    aspect-ratio: 1 / 1;
+
+    --board-margin: 25px;
+    height: calc(100vh - (var(--board-margin) * 2));
+    width: auto;
+    box-sizing: border-box;
+
+    --sudoku-board-radius: 10px;
+    border: 2px solid black;
+    border-radius: var(--sudoku-board-radius);
+
+    margin: auto;
+    margin-top: var(--board-margin);
+
+    /* so user can't highlight text */
+    user-select: none;
+    -webkit-user-select: none; /* Safari */
+    -moz-user-select: none;    /* Firefox */
+    -ms-user-select: none;     /* Older IE/Edge */
+}
+
+.sudokuBoard:focus {
+    outline: none;
+}
+
+.sudokuCell {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    box-sizing: border-box;
+    border: 1px solid #bbb;
+    background: white;
+
+    font-size: 1.5rem;
+    cursor: pointer;
+}
+
+.digit {
+    font-size: 45px;
+    font-weight: bold;
+}
+
+.staticDigit {
+    background-color: #ddd;
+}
+
+.activeCell {
+    outline: 5px solid blue;
+    outline-offset: -5px;
+}
+
+.incorrectCell p {
+    color: red;
+}
+
+/* round outer corners */
+.sudokuCell:nth-child(1) {
+    border-top-left-radius: var(--sudoku-board-radius);
+}
+
+.sudokuCell:nth-child(9) {
+    border-top-right-radius: var(--sudoku-board-radius);
+}
+
+.sudokuCell:nth-child(73) {
+    border-bottom-left-radius: var(--sudoku-board-radius);
+}
+
+.sudokuCell:nth-child(81) {
+    border-bottom-right-radius: var(--sudoku-board-radius);
+}
+
+/* Thicker vertical borders */
+.sudokuCell:nth-child(3n) {
+    border-right: 2px solid black;
+}
+
+.sudokuCell:nth-child(9n) {
+    border-right: none;
+}
+
+/* Thicker horizontal borders */
+.sudokuCell:nth-child(n + 19):nth-child(-n + 27),
+.sudokuCell:nth-child(n + 46):nth-child(-n + 54) {
+    border-bottom: 2px solid black;
+}
