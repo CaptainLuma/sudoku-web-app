@@ -6,7 +6,8 @@
     aspect-ratio: 1 / 1;
 
     --board-margin: 25px;
-    height: calc(100vh - (var(--board-margin) * 2));
+    /* height: calc(100vh - (var(--board-margin) * 2)); */
+    height: calc(100% - (var(--board-margin) * 2));
     width: auto;
     box-sizing: border-box;
 
@@ -28,22 +29,52 @@
     outline: none;
 }
 
+/* .sudokuBoard button {
+    cursor: default;
+} */
+
 .sudokuCell {
+    --pencil-mark-edge-offset: 17%;
+
+    position: relative;
     display: flex;
     justify-content: center;
     align-items: center;
+    container-type: inline-size;
 
     box-sizing: border-box;
     border: 1px solid #bbb;
     background: white;
 
     font-size: 1.5rem;
-    cursor: pointer;
+    /* cursor: pointer; */
 }
 
 .digit {
-    font-size: 45px;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    font-size: 65cqi;
     font-weight: bold;
+}
+
+.centerPencilMark {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    font-size: 33cqi;
+}
+
+.centerPencilMark, .pencilMark {
+    color: gray;
 }
 
 .staticDigit {
@@ -89,4 +120,54 @@
 .sudokuCell:nth-child(n + 19):nth-child(-n + 27),
 .sudokuCell:nth-child(n + 46):nth-child(-n + 54) {
     border-bottom: 2px solid black;
+}
+
+
+
+.pencilMark {
+    position: absolute;
+    z-index: 2;
+    font-size: 25cqi;
+    line-height: 1;
+    transform: translate(-50%, -50%);
+}
+
+.pencilMarkTopLeft {
+    top: var(--pencil-mark-edge-offset);
+    left: var(--pencil-mark-edge-offset);
+}
+
+.pencilMarkTopRight {
+    top: var(--pencil-mark-edge-offset);
+    left: calc(100% - var(--pencil-mark-edge-offset));
+}
+
+.pencilMarkBottomLeft {
+    top: calc(100% - var(--pencil-mark-edge-offset));
+    left: var(--pencil-mark-edge-offset);
+}
+
+.pencilMarkBottomRight {
+    top: calc(100% - var(--pencil-mark-edge-offset));
+    left: calc(100% - var(--pencil-mark-edge-offset));
+}
+
+.pencilMarkTop {
+    top: var(--pencil-mark-edge-offset);
+    left: 50%;
+}
+
+.pencilMarkLeft {
+    top: 50%;
+    left: var(--pencil-mark-edge-offset);
+}
+
+.pencilMarkRight {
+    top: 50%;
+    left: calc(100% - var(--pencil-mark-edge-offset));
+}
+
+.pencilMarkBottom {
+    top: calc(100% - var(--pencil-mark-edge-offset));
+    left: 50%;
 }

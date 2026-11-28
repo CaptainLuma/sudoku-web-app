@@ -1,0 +1,46 @@
+.content {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: 100vh;
+}
+
+.boardContainer {
+    /* height: 500px; */
+    /* border: 2px solid magenta */
+}
+
+.controlButtons {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    padding: 15px 0px;
+    /* border: 2px solid lime; */
+    background-color: var(--secondary-background-color);
+}
+
+.controlButtons > div {
+    display: flex;
+    gap: 10px;
+    padding: 0px 15px
+}
+
+.controlButtons > div:last-child {
+    justify-content: right;
+}
+
+button {
+    background-color: var(--third-background-color);
+    color: white;
+    outline: none;
+    /* border: 2px solid lightgrey; */
+    border: none;
+    border-radius: 5px;
+}
+
+.activePencilButton {
+    border: 2px solid rgb(0, 200, 255);
+    color: rgb(0, 200, 255);
+}
+
+.inactivePencilButton {
+    border: 2px solid rgba(0, 0, 0, 0);
+}

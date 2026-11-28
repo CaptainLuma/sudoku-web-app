@@ -7,6 +7,8 @@ type SudokuCell = {
     value: number | null;
     isStatic: boolean;
     isIncorrect: boolean;
+    cornerPencilMarks: Set<number>
+    centerPencilMarks: Set<number>
 }
 
 export type SudokuBoard = SudokuCell[][]

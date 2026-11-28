@@ -10,6 +10,8 @@ export function getEmptyBoard(boardSize: number): SudokuBoard {
                 value: null,
                 isStatic: false,
                 isIncorrect: false,
+                cornerPencilMarks: new Set(),
+                centerPencilMarks: new Set()
             })
         }
     }
@@ -27,6 +29,8 @@ export function getBoardCopy(board: SudokuBoard): SudokuBoard {
                 value: board[y][x].value,
                 isStatic: board[y][x].isStatic,
                 isIncorrect: false,
+                cornerPencilMarks: new Set(board[y][x].cornerPencilMarks),
+                centerPencilMarks: new Set(board[y][x].centerPencilMarks)
             })
         }
     }

@@ -1,18 +1,27 @@
 import style from "./SudokuBoardDisplay.module.css"
 import { type SudokuBoard, type Vector2 } from "../models";
 
+const pencilMarkPositions = [
+    style.pencilMarkTopLeft,
+    style.pencilMarkTopRight,
+    style.pencilMarkBottomLeft,
+    style.pencilMarkBottomRight,
+    style.pencilMarkTop,
+    style.pencilMarkLeft,
+    style.pencilMarkRight,
+    style.pencilMarkBottom,
+]
+
 interface Props {
     board: SudokuBoard;
     activeCell: Vector2 | null;
-    onKeyPressed: (event: React.KeyboardEvent) => void;
     onCellClicked: (x: number, y: number) => void;
 }
 
-export default function SudokuBoardDisplay({ board, activeCell, onKeyPressed, onCellClicked }: Props) {
+export default function SudokuBoardDisplay({ board, activeCell, onCellClicked }: Props) {
     return (<>
         <div
             className={style.sudokuBoard}
-            onKeyDown={(event) => onKeyPressed(event)}
             tabIndex={0}
         >
             {board.map((row, y) => 
@@ -29,14 +38,33 @@ export default function SudokuBoardDisplay({ board, activeCell, onKeyPressed, on
                         classes.push(style.incorrectCell)
                     }
 
-                    return <div
+                    const cornerPencilMarks = [...cell.cornerPencilMarks]
+                        .sort((a, b) => a - b)
+                        .slice(0, pencilMarkPositions.length)
+
+                    return <div // this div contains the contents of a sudoku cell
                         key={`${x}-${y}`}
                         className={classes.join(" ")}
-                        onClick={() => onCellClicked(x, y)}
+                        onMouseDown={() => onCellClicked(x, y)}
                     >
                         <p className={style.digit}>
                             {cell.value != null ? cell.value : ""}
                         </p>
+
+                        {cell.value == null && cornerPencilMarks.map((digit, index) => (
+                            <span
+                                key={digit}
+                                className={`${style.pencilMark} ${pencilMarkPositions[index]}`}
+                            >
+                                {digit}
+                            </span>
+                        ))}
+
+                        {cell.value == null && <span
+                            className={style.centerPencilMark}
+                        >
+                            {[...cell.centerPencilMarks].sort().join("")}
+                        </span>}
                     </div>
                 })
             )}
