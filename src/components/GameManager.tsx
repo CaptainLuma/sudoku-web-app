@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import SudokuBoardDisplay from "./SudokuBoardDisplay";
 import { type SudokuBoard, type Vector2 } from "../models";
 import { getBoardCopy, getEmptyBoard, parseSudokuBoard } from "../sudokuHelpers";
@@ -6,33 +6,67 @@ import { get2DArray } from "../arrayHelpers";
 import { produce } from "immer";
 import { trySolve } from "../solver/sudokuSolver";
 import style from "./GameManager.module.css"
+import ConfirmModal from "./ConfirmModal/ConfirmModal";
 
 const boardSize = 9
 
+// const validBoardString = parseSudokuBoard(`
+//     ....8..1.
+//     7....1.2.
+//     .8...23..
+//     ..5...4.9
+//     2.1..987.
+//     ..9....3.
+//     ...69....
+//     ....7..83
+//     ...4.....
+// `)
+
 const validBoardString = parseSudokuBoard(`
-    ....8..1.
-    7....1.2.
-    .8...23..
-    ..5...4.9
-    2.1..987.
-    ..9....3.
-    ...69....
-    ....7..83
-    ...4.....
+    649157832
+    821396745
+    375284196
+    437928561
+    518763429
+    296415378
+    153672984
+    964831257
+    78254961.
 `)
 
 type PencilMode = "digit" | "corner" | "center"
 
 let mouseDown = false
+let mouseWentDownOnBoard = false
 let shiftDown = false
 let cellMouseIsOver: Vector2 | null = null
 let highlightMode: "highlight" | "erase" = "highlight"
+let lastChangeType: PencilMode = "digit"
 
 export default function GameManager() {
     const [ board, setBoard ] = useState<SudokuBoard>(getEmptyBoard(boardSize))
     const [ highlightedCells, setHighlightedCells ] = useState<boolean[][]>(get2DArray(boardSize, boardSize, false))
     const [ solution, setSolution ] = useState<number[][] | null>(null)
     const [ pencilMode, setPencilMode ] = useState<PencilMode>("digit");
+
+    // modals and alerts
+    const [ confirmClearModalOpen, setConfirmClearModalOpen ] = useState<boolean>(false)
+    const [ winModalOpen, setwinModalOpen ] = useState<boolean>(false)
+
+    useEffect(() => {
+        if (solution && lastChangeType == "digit") {
+            // check if board is solved
+            for (let y = 0; y < board.length; y++) {
+                for (let x = 0; x < board[y].length; x++) {
+                    if (board[y][x].value != solution[y][x]) 
+                        return
+                }
+            }
+
+            // the puzzle is solved
+            setwinModalOpen(true)
+        }
+    }, [board])
 
     function getNumHighlightedCells(): number {
         let count = 0
@@ -116,7 +150,12 @@ export default function GameManager() {
 
     function onMouseDown() {
         // mouse was clicked
-        if (!cellMouseIsOver) return // mouse is not on the board        
+        if (!cellMouseIsOver) {
+            // mouse is not on the board
+            mouseWentDownOnBoard = false
+            return 
+        }
+        mouseWentDownOnBoard = true
 
         if (shiftDown) {
             // set highlight mode based on the current cell
@@ -151,8 +190,8 @@ export default function GameManager() {
     }
 
     function onBoardContainerClicked() {
-        if (cellMouseIsOver == null) {
-            // mouse is outside of the board, un-highlight all cells
+        if (cellMouseIsOver == null && !mouseWentDownOnBoard && !shiftDown) {
+            // the user clicked off of the board, un-highlight all cells
             setHighlightedCells(get2DArray(boardSize, boardSize, false))
         }
     }
@@ -219,6 +258,8 @@ export default function GameManager() {
             }
         })
 
+        lastChangeType = pencilMode
+
         setBoard(nextBoard)
     }
 
@@ -258,6 +299,12 @@ export default function GameManager() {
             shiftDown = false
             return
         }
+    }
+
+    function clearBoard() {
+        setBoard(getEmptyBoard(boardSize))
+        setHighlightedCells(get2DArray(boardSize, boardSize, false))
+        setSolution(null)
     }
 
     return (<div 
@@ -304,14 +351,13 @@ export default function GameManager() {
 
                 <button
                     onClick={() => {
+                        // load valid puzzle (temp)
                         let validBoard = getEmptyBoard(boardSize)
-
                         for (let y = 0; y < boardSize; y++) {
                             for (let x = 0; x < boardSize; x++) {
                                 validBoard[y][x].value = validBoardString[y][x] > 0 ? validBoardString[y][x] : null
                             }
                         }
-
                         setBoard(validBoard)
                     }}
                 >Load Valid Puzzle</button>
@@ -320,9 +366,30 @@ export default function GameManager() {
                 <button
                     onClick={() => {
                         // Open modal to confirm with user
+                        setConfirmClearModalOpen(true)
                     }}
                 >Clear</button>
             </div>
         </div>
+
+        {confirmClearModalOpen && <ConfirmModal
+            message="Are you sure you want to clear the board?"
+            onYes={() => {
+                clearBoard()
+                setConfirmClearModalOpen(false)
+            }}
+            onNo={() => {
+                setConfirmClearModalOpen(false)
+            }}
+        />}
+
+        {winModalOpen && <ConfirmModal
+            message="Congratulations, you completed the puzzle!"
+            subMessage="clear time: __:__" // TODO
+            onYes={() => {
+                setwinModalOpen(false)
+            }}
+            yesButtonText="Return"
+        />}
     </div>)
 }

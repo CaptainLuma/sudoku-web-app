@@ -2,12 +2,14 @@
     --main-background-color: rgb(27, 27, 30);
     --secondary-background-color: rgb(40, 40, 43);
     --third-background-color: rgb(68, 68, 80);
+    --main-text-color: white;
+    --secondary-text-color: rgb(200, 200, 200);
 }
 
 body {
     margin: 0;
     font-family: Calibri, 'Gill Sans', 'Gill Sans MT', 'Trebuchet MS', sans-serif;
-    /* color: white; */
+    color: white;
     background-color: var(--main-background-color);
     font-size: 1.125rem;
 }
