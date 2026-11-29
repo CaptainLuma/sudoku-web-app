@@ -2,6 +2,8 @@
     display: grid;
     grid-template-columns: repeat(9, minmax(0, 1fr));
     grid-template-rows: repeat(9, minmax(0, 1fr));
+    position: relative;
+    isolation: isolate;
 
     aspect-ratio: 1 / 1;
 
@@ -37,6 +39,7 @@
     --pencil-mark-edge-offset: 17%;
 
     position: relative;
+    z-index: 0;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -48,6 +51,27 @@
 
     font-size: 1.5rem;
     /* cursor: pointer; */
+}
+
+.highlightedCell {
+    z-index: 2;
+    position: relative;
+    background-color: white;
+}
+
+.highlightLayer {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    grid-template-rows: repeat(9, minmax(0, 1fr));
+    z-index: 1;
+    pointer-events: none;
+}
+
+.highlight {
+    box-shadow: 0 0 0 4px blue;
+    border-radius: 2px;
 }
 
 .digit {
@@ -81,9 +105,8 @@
     background-color: #ddd;
 }
 
-.activeCell {
-    outline: 5px solid blue;
-    outline-offset: -5px;
+.staticDigit.highlightedCell {
+    background-color: white;
 }
 
 .incorrectCell p {

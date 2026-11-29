@@ -1,5 +1,5 @@
 import style from "./SudokuBoardDisplay.module.css"
-import { type SudokuBoard, type Vector2 } from "../models";
+import { type SudokuBoard } from "../models";
 
 const pencilMarkPositions = [
     style.pencilMarkTopLeft,
@@ -14,22 +14,24 @@ const pencilMarkPositions = [
 
 interface Props {
     board: SudokuBoard;
-    activeCell: Vector2 | null;
-    onCellClicked: (x: number, y: number) => void;
+    highlightedCells: boolean[][]
+    onMouseOverCell: (x: number, y: number) => void;
+    onMouseLeave: () => void;
 }
 
-export default function SudokuBoardDisplay({ board, activeCell, onCellClicked }: Props) {
+export default function SudokuBoardDisplay({ board, highlightedCells, onMouseOverCell, onMouseLeave }: Props) {
     return (<>
         <div
             className={style.sudokuBoard}
             tabIndex={0}
+            onMouseLeave={onMouseLeave}
         >
             {board.map((row, y) => 
                 row.map((cell, x) => {
                     let classes: string[] = [style.sudokuCell]
 
-                    if (x == activeCell?.x && y == activeCell?.y) {
-                        classes.push(style.activeCell)
+                    if (highlightedCells[y][x]) {
+                        classes.push(style.highlightedCell)
                     }
                     if (cell.isStatic) {
                         classes.push(style.staticDigit)
@@ -45,7 +47,7 @@ export default function SudokuBoardDisplay({ board, activeCell, onCellClicked }:
                     return <div // this div contains the contents of a sudoku cell
                         key={`${x}-${y}`}
                         className={classes.join(" ")}
-                        onMouseDown={() => onCellClicked(x, y)}
+                        onMouseEnter={() => onMouseOverCell(x, y)}
                     >
                         <p className={style.digit}>
                             {cell.value != null ? cell.value : ""}
@@ -68,6 +70,17 @@ export default function SudokuBoardDisplay({ board, activeCell, onCellClicked }:
                     </div>
                 })
             )}
+            <div className={style.highlightLayer}>
+                {highlightedCells.map((row, y) =>
+                    row.map((highlighted, x) => highlighted && (
+                        <div
+                            key={`${x}-${y}`}
+                            className={style.highlight}
+                            style={{ gridColumn: x + 1, gridRow: y + 1 }}
+                        />
+                    ))
+                )}
+            </div>
         </div>
     </>)
 }

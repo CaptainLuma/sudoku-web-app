@@ -4,10 +4,9 @@
     height: 100vh;
 }
 
-.boardContainer {
-    /* height: 500px; */
-    /* border: 2px solid magenta */
-}
+/* .boardContainer {
+    border: 2px solid magenta
+} */
 
 .controlButtons {
     display: grid;

@@ -1,7 +1,8 @@
 import { useState } from "react"
 import SudokuBoardDisplay from "./SudokuBoardDisplay";
 import { type SudokuBoard, type Vector2 } from "../models";
-import { getBoardCopy, getEmptyBoard, parseSudokuBoard, getStringRep } from "../sudokuHelpers";
+import { getBoardCopy, getEmptyBoard, parseSudokuBoard } from "../sudokuHelpers";
+import { get2DArray } from "../arrayHelpers";
 import { produce } from "immer";
 import { trySolve } from "../solver/sudokuSolver";
 import style from "./GameManager.module.css"
@@ -22,11 +23,26 @@ const validBoardString = parseSudokuBoard(`
 
 type PencilMode = "digit" | "corner" | "center"
 
+let mouseDown = false
+let shiftDown = false
+let cellMouseIsOver: Vector2 | null = null
+let highlightMode: "highlight" | "erase" = "highlight"
+
 export default function GameManager() {
     const [ board, setBoard ] = useState<SudokuBoard>(getEmptyBoard(boardSize))
-    const [ activeCell, setActiveCell ] = useState<Vector2 | null>(null)
+    const [ highlightedCells, setHighlightedCells ] = useState<boolean[][]>(get2DArray(boardSize, boardSize, false))
     const [ solution, setSolution ] = useState<number[][] | null>(null)
     const [ pencilMode, setPencilMode ] = useState<PencilMode>("digit");
+
+    function getNumHighlightedCells(): number {
+        let count = 0
+        for (let y = 0; y < highlightedCells.length; y++) {
+            for (let x = 0; x < highlightedCells[y].length; x++) {
+                if (highlightedCells[y][x]) count++
+            }
+        }
+        return count
+    }
 
     function setCurrentAsPuzzle(): void {
         let boardCopy = produce(board, draft => {
@@ -87,97 +103,130 @@ export default function GameManager() {
         setBoard(boardCopy)
     }
 
-    function onCellClicked(x: number, y: number): void {
-        // set cell as active
-        if (x == activeCell?.x && y == activeCell?.y) {
-            setActiveCell(null)
-        } else {
-            setActiveCell({ x: x, y: y })
+    function onMouseOverCell(x: number, y: number): void {
+        cellMouseIsOver = {x: x, y: y}
+
+        if (mouseDown) {
+            // highlight
+            setHighlightedCells(produce(highlightedCells, draft => {
+                draft[y][x] = highlightMode == "highlight"
+            }))
         }
     }
 
-    function handleBackSpacePressedOnCell(cellX: number, cellY: number) {
-        // let valueExists = 
-        //     pencilMode == "digit" ? board[cellY][cellX].value != null : 
-        //     pencilMode == "corner" ? Array.from(board[cellY][cellX].cornerPencilMarks).length > 0 :
-        //     pencilMode == "center" ? Array.from(board[cellY][cellX].centerPencilMarks).length > 0 : 
-        //     false
+    function onMouseDown() {
+        // mouse was clicked
+        if (!cellMouseIsOver) return // mouse is not on the board        
 
-        let nextBoard: SudokuBoard = board
+        if (shiftDown) {
+            // set highlight mode based on the current cell
+            highlightMode = highlightedCells[cellMouseIsOver!.y][cellMouseIsOver!.x] ? "erase" : "highlight"
 
-        // if (valueExists) {
-            // clear the existing value
-        if (pencilMode == "digit" && board[cellY][cellX].value != null) {
-            nextBoard = produce(board, draft => {
-                draft[cellY][cellX].value = null
-                draft[cellY][cellX].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
-            })
-        } else if (pencilMode == "corner" && Array.from(board[cellY][cellX].cornerPencilMarks).length > 0) {
-            nextBoard = produce(board, draft => {
-                draft[cellY][cellX].cornerPencilMarks = new Set()
-            })
-        } else if (pencilMode == "center" && Array.from(board[cellY][cellX].centerPencilMarks).length > 0) {
-            nextBoard = produce(board, draft => {
-                draft[cellY][cellX].centerPencilMarks = new Set()
-            })
-            // }
+            setHighlightedCells(produce(highlightedCells, draft => {
+                draft[cellMouseIsOver!.y][cellMouseIsOver!.x] = highlightMode == "highlight"
+            }))
         } else {
-            // clear remaining values
-            nextBoard = produce(board, draft => {
-                draft[cellY][cellX].value = null
-                draft[cellY][cellX].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
-                draft[cellY][cellX].cornerPencilMarks = new Set()
-                draft[cellY][cellX].centerPencilMarks = new Set()
-            })
+            
+
+            if (highlightedCells[cellMouseIsOver.y][cellMouseIsOver.x] && getNumHighlightedCells() == 1) {
+                // if the only cell that is highlighted is clicked, un-highlight it
+                highlightMode = "erase"
+                setHighlightedCells(produce(highlightedCells, draft => {
+                    draft[cellMouseIsOver!.y][cellMouseIsOver!.x] = highlightMode == "highlight"
+                }))
+            } else {
+                // if mouse was clicked on the board and multiple cells are highlighted, unhighlight all cells, and highlight the cell that was clicked
+                highlightMode = "highlight"
+                let nextHighlightedCells = get2DArray(boardSize, boardSize, false)
+                nextHighlightedCells[cellMouseIsOver.y][cellMouseIsOver.x] = highlightMode == "highlight"
+                setHighlightedCells(nextHighlightedCells)
+            }
         }
+
+        mouseDown = true
+    }
+
+    function onMouseUp() {
+        mouseDown = false
+    }
+
+    function onBoardContainerClicked() {
+        if (cellMouseIsOver == null) {
+            // mouse is outside of the board, un-highlight all cells
+            setHighlightedCells(get2DArray(boardSize, boardSize, false))
+        }
+    }
+
+    function handleBackSpacePressed() {
+        let nextBoard = produce(board, draft => {
+            for (let y = 0; y < board.length; y++) {
+                for (let x = 0; x < board[y].length; x++) {
+                    if (!highlightedCells[y][x]) continue
+
+                    if (pencilMode == "digit" && board[y][x].value != null) {
+                        draft[y][x].value = null
+                        draft[y][x].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
+                    } else if (pencilMode == "corner" && Array.from(board[y][x].cornerPencilMarks).length > 0) {
+                        draft[y][x].cornerPencilMarks = new Set()
+                    } else if (pencilMode == "center" && Array.from(board[y][x].centerPencilMarks).length > 0) {
+                        draft[y][x].centerPencilMarks = new Set()
+                    } else {
+                        // clear remaining values
+                        draft[y][x].value = null
+                        draft[y][x].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
+                        draft[y][x].cornerPencilMarks = new Set()
+                        draft[y][x].centerPencilMarks = new Set()
+                    }
+                }
+            }
+        })
 
         setBoard(nextBoard)
     }
 
-    function enterDigitIntoCell(cellX: number, cellY: number, digit: number) {
+    function enterDigitIntoHighlightedCells(digit: number) {
         let nextBoard: SudokuBoard = board
 
-        if (pencilMode == "digit") {
-            nextBoard = produce(board, draft => {
-                draft[cellY][cellX].value = digit
-                draft[cellY][cellX].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
-            })
+        nextBoard = produce(board, draft => {
+            for (let y = 0; y < board.length; y++) {
+                for (let x = 0; x < board[y].length; x++) {
+                    if (!highlightedCells[y][x]) continue
 
-        } else if (pencilMode == "corner") {
-            let newPencilMarks = new Set(board[cellY][cellX].cornerPencilMarks)
+                    if (pencilMode == "digit") {
+                        draft[y][x].value = digit
+                        draft[y][x].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
+                    } else if (pencilMode == "corner") {
+                        let newPencilMarks = new Set(board[y][x].cornerPencilMarks)
+                        
+                        if (board[y][x].cornerPencilMarks.has(digit)) {
+                            newPencilMarks.delete(digit)
+                        } else {
+                            newPencilMarks.add(digit)
+                        }
+                        draft[y][x].cornerPencilMarks = newPencilMarks
+                    } else if (pencilMode == "center") {
+                        let newPencilMarks = new Set(board[y][x].centerPencilMarks)
 
-            if (digit == null) {
-                newPencilMarks = new Set()
-            } else if (board[cellY][cellX].cornerPencilMarks.has(digit)) {
-                newPencilMarks.delete(digit)
-            } else {
-                newPencilMarks.add(digit)
+                        if (board[y][x].centerPencilMarks.has(digit)) {
+                            newPencilMarks.delete(digit)
+                        } else {
+                            newPencilMarks.add(digit)
+                        }
+                        draft[y][x].centerPencilMarks = newPencilMarks
+                    }
+                }
             }
-
-            nextBoard = produce(board, draft => {
-                draft[cellY][cellX].cornerPencilMarks = newPencilMarks
-            })
-
-        } else if (pencilMode == "center") {
-            let newPencilMarks = new Set(board[cellY][cellX].centerPencilMarks)
-
-            if (digit == null) {
-                newPencilMarks = new Set()
-            } else if (board[cellY][cellX].centerPencilMarks.has(digit)) {
-                newPencilMarks.delete(digit)
-            } else {
-                newPencilMarks.add(digit)
-            }
-
-            nextBoard = produce(board, draft => {
-                draft[cellY][cellX].centerPencilMarks = newPencilMarks
-            })
-        }
+        })
 
         setBoard(nextBoard)
     }
 
     function onKeyPressed(event: React.KeyboardEvent) {
+        if (event.key == "Shift") {
+            shiftDown = true
+            return
+        }
+
         // shortcuts
         if (event.key == "d") {
             setPencilMode("digit")
@@ -192,31 +241,40 @@ export default function GameManager() {
             return
         }
 
-        // enter digit in active cell
-        if (!activeCell) return
-
-        if (board[activeCell.y][activeCell.x].isStatic) return // cannot modify static cells
-
         if (event.key == "Backspace") {
-            handleBackSpacePressedOnCell(activeCell.x, activeCell.y)
+            handleBackSpacePressed()
             return
         }
         
         // check if the key pressed is a valid digit
         if (event.key.length !== 1 || event.key < "1" || event.key > "9") return
         
-        enterDigitIntoCell(activeCell.x, activeCell.y, Number(event.key))        
+        enterDigitIntoHighlightedCells(Number(event.key))        
+    }
+
+    function onKeyReleased(event: React.KeyboardEvent) {
+        if (event.key == "Shift") {
+            shiftDown = false
+            return
+        }
     }
 
     return (<div 
         className={style.content}
         onKeyDown={(event) => onKeyPressed(event)}
+        onKeyUp={(event) => onKeyReleased(event)}
+        onMouseDown={onMouseDown}
+        onMouseUp={onMouseUp}
     >
-        <div className={style.boardContainer}>
+        <div 
+            className={style.boardContainer}
+            onClick={onBoardContainerClicked}
+        >
             <SudokuBoardDisplay 
                 board={board}
-                activeCell={activeCell}
-                onCellClicked={onCellClicked}
+                highlightedCells={highlightedCells}
+                onMouseOverCell={onMouseOverCell}
+                onMouseLeave={() => cellMouseIsOver = null}
             />
         </div>
 
