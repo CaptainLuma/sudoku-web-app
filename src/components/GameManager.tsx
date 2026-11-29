@@ -191,6 +191,7 @@ export default function GameManager() {
             for (let y = 0; y < board.length; y++) {
                 for (let x = 0; x < board[y].length; x++) {
                     if (!highlightedCells[y][x]) continue
+                    if (board[y][x].isStatic) continue
 
                     if (pencilMode == "digit") {
                         draft[y][x].value = digit

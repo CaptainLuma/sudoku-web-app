@@ -56,7 +56,6 @@
 .highlightedCell {
     z-index: 2;
     position: relative;
-    background-color: white;
 }
 
 .highlightLayer {
@@ -103,10 +102,6 @@
 
 .staticDigit {
     background-color: #ddd;
-}
-
-.staticDigit.highlightedCell {
-    background-color: white;
 }
 
 .incorrectCell p {
