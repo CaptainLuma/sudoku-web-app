@@ -1,4 +1,5 @@
-import { useEffect } from "react"
+import { forwardRef, useEffect } from "react"
+import { AnimatePresence, MotionConfig, motion } from "motion/react"
 import style from "./AlertBannerList.module.css"
 import imageClose from "../../assets/close-ellipse.svg"
 
@@ -22,7 +23,7 @@ interface AlertBannerProps {
 
 const expireTime = 6000 // milliseconds
 
-function AlertBanner({ alert }: AlertBannerProps) {
+const AlertBanner = forwardRef<HTMLDivElement, AlertBannerProps>(function AlertBanner({ alert }, ref) {
     useEffect(() => {
         const timeoutId = window.setTimeout(() => alert.onExpire(alert), expireTime)
 
@@ -37,20 +38,32 @@ function AlertBanner({ alert }: AlertBannerProps) {
         alert.type == "danger" ? style.danger : ""
     )
 
-    return <div className={classList.join(" ")}>
+    return <motion.div
+        ref={ref}
+        className={classList.join(" ")}
+        layout="position"
+        initial={{ opacity: 0, y: -8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -8, transition: { duration: 0.15 } }}
+        transition={{ layout: { duration: 0.25, ease: "easeOut" } }}
+    >
         <img
             src={imageClose}
             alt="close"
             onClick={() => alert.onClose(alert)}
         />
         <p>{alert.message}</p>
-    </div>
-}
+    </motion.div>
+})
 
 export default function AlertBannerList({ alerts }: Props) {
-    return <div className={style.alertList}>
-        {alerts.map(alert =>
-            <AlertBanner key={alert.id} alert={alert} />
-        )}
-    </div>
+    return <MotionConfig reducedMotion="user">
+        <div className={style.alertList}>
+            <AnimatePresence mode="popLayout">
+                {alerts.map(alert =>
+                    <AlertBanner key={alert.id} alert={alert} />
+                )}
+            </AnimatePresence>
+        </div>
+    </MotionConfig>
 }

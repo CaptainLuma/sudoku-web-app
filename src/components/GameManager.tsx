@@ -9,6 +9,7 @@ import style from "./GameManager.module.css"
 import ConfirmModal from "./ConfirmModal/ConfirmModal";
 import AlertBannerList from "./AlertBannerList/AlertBannerList";
 import { type AlertState } from "./AlertBannerList/AlertBannerList";
+import { AnimatePresence } from "motion/react";
 
 const boardSize = 9
 
@@ -169,9 +170,15 @@ export default function GameManager() {
 
         // TODO: display on app
         if (correct) {
-            console.log("Your on the right track!")
+            addAlert({
+                message: "You're on the right track!",
+                type: "success"
+            })
         } else {
-            console.log("That doesn't look right...")
+            addAlert({
+                message: "That doesn't look right...",
+                type: "danger"
+            })
         }
 
         setBoard(boardCopy)
@@ -425,24 +432,28 @@ export default function GameManager() {
         />} */}
         
         {/* modals */}
-        {confirmClearModalOpen && <ConfirmModal
-            message="Are you sure you want to clear the board?"
-            onYes={() => {
-                clearBoard()
-                setConfirmClearModalOpen(false)
-            }}
-            onNo={() => {
-                setConfirmClearModalOpen(false)
-            }}
-        />}
+        <AnimatePresence>
+            {confirmClearModalOpen && <ConfirmModal
+                key="clear"
+                message="Are you sure you want to clear the board?"
+                onYes={() => {
+                    clearBoard()
+                    setConfirmClearModalOpen(false)
+                }}
+                onNo={() => {
+                    setConfirmClearModalOpen(false)
+                }}
+            />}
 
-        {winModalOpen && <ConfirmModal
-            message="Congratulations, you completed the puzzle!"
-            subMessage="clear time: __:__" // TODO
-            onYes={() => {
-                setwinModalOpen(false)
-            }}
-            yesButtonText="Return"
-        />}
+            {winModalOpen && <ConfirmModal
+                key="win"
+                message="Congratulations, you completed the puzzle!"
+                subMessage="clear time: __:__" // TODO
+                onYes={() => {
+                    setwinModalOpen(false)
+                }}
+                yesButtonText="Return"
+            />}
+        </AnimatePresence>
     </div>)
 }
