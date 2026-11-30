@@ -1,0 +1,56 @@
+import { useEffect } from "react"
+import style from "./AlertBannerList.module.css"
+import imageClose from "../../assets/close-ellipse.svg"
+
+export type AlertType = "info" | "success" | "danger"
+
+export interface AlertState {
+    message: string
+    type: AlertType
+    onClose: (alert: AlertState) => void
+    onExpire: (alert: AlertState) => void
+    id: string
+}
+
+interface Props {
+    alerts: AlertState[]
+}
+
+interface AlertBannerProps {
+    alert: AlertState
+}
+
+const expireTime = 6000 // milliseconds
+
+function AlertBanner({ alert }: AlertBannerProps) {
+    useEffect(() => {
+        const timeoutId = window.setTimeout(() => alert.onExpire(alert), expireTime)
+
+        return () => window.clearTimeout(timeoutId)
+    }, [alert])
+
+    let classList = [style.alertBanner]
+
+    classList.push(
+        alert.type == "info" ? style.info :
+        alert.type == "success" ? style.success :
+        alert.type == "danger" ? style.danger : ""
+    )
+
+    return <div className={classList.join(" ")}>
+        <img
+            src={imageClose}
+            alt="close"
+            onClick={() => alert.onClose(alert)}
+        />
+        <p>{alert.message}</p>
+    </div>
+}
+
+export default function AlertBannerList({ alerts }: Props) {
+    return <div className={style.alertList}>
+        {alerts.map(alert =>
+            <AlertBanner key={alert.id} alert={alert} />
+        )}
+    </div>
+}

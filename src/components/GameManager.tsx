@@ -7,32 +7,34 @@ import { produce } from "immer";
 import { trySolve } from "../solver/sudokuSolver";
 import style from "./GameManager.module.css"
 import ConfirmModal from "./ConfirmModal/ConfirmModal";
+import AlertBannerList from "./AlertBannerList/AlertBannerList";
+import { type AlertState } from "./AlertBannerList/AlertBannerList";
 
 const boardSize = 9
 
-// const validBoardString = parseSudokuBoard(`
-//     ....8..1.
-//     7....1.2.
-//     .8...23..
-//     ..5...4.9
-//     2.1..987.
-//     ..9....3.
-//     ...69....
-//     ....7..83
-//     ...4.....
-// `)
-
 const validBoardString = parseSudokuBoard(`
-    649157832
-    821396745
-    375284196
-    437928561
-    518763429
-    296415378
-    153672984
-    964831257
-    78254961.
+    ....8..1.
+    7....1.2.
+    .8...23..
+    ..5...4.9
+    2.1..987.
+    ..9....3.
+    ...69....
+    ....7..83
+    ...4.....
 `)
+
+// const validBoardString = parseSudokuBoard(`
+//     649157832
+//     821396745
+//     375284196
+//     437928561
+//     518763429
+//     296415378
+//     153672984
+//     964831257
+//     78254961.
+// `)
 
 type PencilMode = "digit" | "corner" | "center"
 
@@ -52,6 +54,7 @@ export default function GameManager() {
     // modals and alerts
     const [ confirmClearModalOpen, setConfirmClearModalOpen ] = useState<boolean>(false)
     const [ winModalOpen, setwinModalOpen ] = useState<boolean>(false)
+    const [ alerts, setAlerts ] = useState<AlertState[]>([])
 
     useEffect(() => {
         if (solution && lastChangeType == "digit") {
@@ -67,6 +70,20 @@ export default function GameManager() {
             setwinModalOpen(true)
         }
     }, [board])
+
+    function addAlert(alert: Omit<AlertState, "onClose" | "id" | "onExpire">) {
+        setAlerts(prev => [... prev, {
+            message: alert.message,
+            type: alert.type,
+            onClose: (a) => removeAlert(a),
+            onExpire: (a) => removeAlert(a),
+            id: crypto.randomUUID()
+        }])
+    }
+
+    function removeAlert(alert: AlertState) {
+        setAlerts(prev => prev.filter(a => a !== alert))
+    }
 
     function getNumHighlightedCells(): number {
         let count = 0
@@ -93,11 +110,31 @@ export default function GameManager() {
         let result = trySolve(boardCopy.map(row => row.map(cell => cell.value ?? 0)))
 
         if (!result.valid) {
-            console.log(`This puzzle is not valid. Reason: ${result.reason}`) // TODO display on app
+            if (result.reason == "no solution") {
+                addAlert({
+                    message: "Could not set the puzzle because this puzzle has no solution.",
+                    type: "danger"
+                })
+            } else if (result.reason == "multiple solutions found") {
+                // TODO: replace this with a modal asking the user if they would like to play the puzzle without validation
+                addAlert({
+                    message: "This puzzle has multiple solutions.",
+                    type: "danger"
+                })
+            } else {
+                addAlert({
+                    message: "The puzzle is invalid.",
+                    type: "danger"
+                })
+            }
+            
             return
         }
 
-        console.log("Puzzle verified. Solution attained.") // TODO display on app
+        addAlert({
+            message: "Puzzle verified. Solution attained.",
+            type: "success"
+        })
 
         setSolution(result.board)
         setBoard(boardCopy)
@@ -105,7 +142,10 @@ export default function GameManager() {
 
     function checkPuzzle() {
         if (solution == null) {
-            console.log("a solution has not been set for this puzzle") // TODO display on app
+            addAlert({
+                message: "A solution has not been set for this puzzle",
+                type: "danger"
+            })
             return
         }
 
@@ -359,6 +399,7 @@ export default function GameManager() {
                             }
                         }
                         setBoard(validBoard)
+                        setSolution(null)
                     }}
                 >Load Valid Puzzle</button>
             </div>
@@ -372,6 +413,18 @@ export default function GameManager() {
             </div>
         </div>
 
+        {/* alert */}
+        <AlertBannerList
+            alerts={alerts}
+        />
+
+        {/* {alertState && <AlertBanner 
+            message={alertState.message}
+            type={alertState.type}
+            onClose={() => setAlertState(null)}
+        />} */}
+        
+        {/* modals */}
         {confirmClearModalOpen && <ConfirmModal
             message="Are you sure you want to clear the board?"
             onYes={() => {

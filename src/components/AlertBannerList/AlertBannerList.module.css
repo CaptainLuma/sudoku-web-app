@@ -1,0 +1,42 @@
+.background {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+}
+
+.alertList {
+    position: fixed;
+    top: 0;
+    left: 0;
+}
+
+.alertBanner {
+    margin: 20px;
+    background-color: rgb(100, 100, 100);
+    /* width: min(100vw, 600px); */
+    width: min(fit-content, 600px, 100vw);
+    padding: 5px 70px 5px 10px;  
+    border-radius: 0px 0px 70px 0px;
+    corner-shape: bevel;
+
+    display: flex;
+    gap: 10px;
+}
+
+img {
+    width: 25px;
+    height: auto;
+    cursor: pointer;
+}
+
+.info {
+    background-color: rgb(67, 139, 201);
+}
+
+.success {
+    background-color: rgb(67, 139, 201);
+}
+
+.danger {
+    background-color: rgb(192, 58, 85);
+}

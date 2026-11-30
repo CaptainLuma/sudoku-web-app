@@ -1,8 +1,3 @@
-* {
-  display: block;
-  box-sizing: content-box;
-}
-
 /* Remove default margin */
 body,
 h1,
@@ -15,6 +10,10 @@ blockquote,
 dl,
 dd {
   margin: 0;
+}
+
+* {
+  box-sizing: content-box;
 }
 
 /* Remove list styles on ul, ol elements, which suggests default styling will be removed */
