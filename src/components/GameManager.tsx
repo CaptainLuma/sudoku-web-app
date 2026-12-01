@@ -120,7 +120,10 @@ export default function GameManager() {
 
     async function saveGame() {
         if (userSettings == null) {
-            throw new Error("Cannot save because user settings has not been initialized.")
+            console.log("User settings was never initialized. Creating new user settings.")
+            userSettings = {
+                currentGameID: crypto.randomUUID()
+            }
         }
 
         const game: Game = {
@@ -325,6 +328,7 @@ export default function GameManager() {
             for (let y = 0; y < board.length; y++) {
                 for (let x = 0; x < board[y].length; x++) {
                     if (!highlightedCells[y][x]) continue
+                    if (board[y][x].isStatic) continue
 
                     if (pencilMode == "digit" && board[y][x].value != null) {
                         draft[y][x].value = null
