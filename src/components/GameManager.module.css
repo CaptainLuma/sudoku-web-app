@@ -18,7 +18,7 @@
 
 .controlButtons > div {
     display: flex;
-    gap: 10px;
+    gap: 15px;
     padding: 0px 15px
 }
 
@@ -35,11 +35,28 @@ button {
     border-radius: 5px;
 }
 
-.activePencilButton {
+.pencilButton {
+    padding: 0px;
+    border: none;
+    background-color: transparent;
+    margin: 0px;
+}
+
+.pencilButton svg {
+    width: auto;
+    height: 50px;
+    color: var(--third-text-color);
+}
+
+.activePencilButton svg {
+    color: rgb(0, 200, 255);
+}
+
+/* .activePencilButton {
     border: 2px solid rgb(0, 200, 255);
     color: rgb(0, 200, 255);
 }
 
 .inactivePencilButton {
     border: 2px solid rgba(0, 0, 0, 0);
-}
+} */

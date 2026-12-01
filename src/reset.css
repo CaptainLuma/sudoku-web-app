@@ -16,6 +16,10 @@ dd {
   box-sizing: content-box;
 }
 
+image, svg {
+  display: block;
+}
+
 /* Remove list styles on ul, ol elements, which suggests default styling will be removed */
 ul,
 ol {

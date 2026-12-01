@@ -457,17 +457,35 @@ export default function GameManager() {
         <div className={style.controlButtons}>
             <div className={style.buttonGroup}>
                 <button 
-                    className={pencilMode == "digit" ? style.activePencilButton : style.inactivePencilButton}
+                    className={[pencilMode == "digit" ? style.activePencilButton : style.inactivePencilButton, style.pencilButton].join(" ")}
                     onClick={() => setPencilMode("digit")}
-                >D</button>
+                >
+                    <svg className={style.pencilModeButtonImage} fill="currentColor" width="800px" height="800px" viewBox="0 0 32 32" id="icon">
+                        <title>{"Digit [D]"}</title>
+                        <rect x="1" y="1" width="30" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                        <path d="M16,10V22h0V10m1-1H12v2h3V21H12v2h8V21H17V9Z" transform="translate(-6, -6) scale(1.4)"/>
+                    </svg>
+                </button>
                 <button 
-                    className={pencilMode == "corner" ? style.activePencilButton : style.inactivePencilButton}
+                    className={[pencilMode == "corner" ? style.activePencilButton : style.inactivePencilButton, style.pencilButton].join(" ")}
                     onClick={() => setPencilMode("corner")}
-                >P</button>
+                >
+                    <svg className={style.pencilModeButtonImage} fill="currentColor" width="800px" height="800px" viewBox="0 0 32 32" id="icon">
+                        <title>{"Corner pencil - [R]"}</title>
+                        <rect x="1" y="1" width="30" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                        <path d="M16,10V22h0V10m1-1H12v2h3V21H12v2h8V21H17V9Z" transform="translate(-3, -2) scale(0.6)"/>
+                    </svg>
+                </button>
                 <button 
-                    className={pencilMode == "center" ? style.activePencilButton : style.inactivePencilButton}
+                    className={[pencilMode == "center" ? style.activePencilButton : style.inactivePencilButton, style.pencilButton].join(" ")}
                     onClick={() => setPencilMode("center")}
-                >PC</button>
+                >
+                    <svg className={style.pencilModeButtonImage} fill="currentColor" width="800px" height="800px" viewBox="0 0 32 32" id="icon">
+                        <title>{"Center pencil - [C]"}</title>
+                        <rect x="1" y="1" width="30" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                        <path d="M16,10V22h0V10m1-1H12v2h3V21H12v2h8V21H17V9Z" transform="translate(6.5, 6.5) scale(0.6)"/>
+                    </svg>
+                </button>
             </div>
             <div className={style.buttonGroup}>
                 <button
