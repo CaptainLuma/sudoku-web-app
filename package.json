@@ -12,6 +12,8 @@
     "tests:continuous": "vitest"
   },
   "dependencies": {
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
     "immer": "^11.2.10",
     "motion": "^14.14.0",
     "react": "^19.3.1",

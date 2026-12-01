@@ -10,6 +10,9 @@ import ConfirmModal from "./ConfirmModal/ConfirmModal";
 import AlertBannerList from "./AlertBannerList/AlertBannerList";
 import { type AlertState } from "./AlertBannerList/AlertBannerList";
 import { AnimatePresence } from "motion/react";
+import { getSettings, updateSettings } from "../db/settings";
+import { getGame, putGame } from "../db/games";
+import { type Game, type Settings } from "../db/models";
 
 const boardSize = 9
 
@@ -45,6 +48,7 @@ let shiftDown = false
 let cellMouseIsOver: Vector2 | null = null
 let highlightMode: "highlight" | "erase" = "highlight"
 let lastChangeType: PencilMode = "digit"
+let userSettings: Settings | null = null
 
 export default function GameManager() {
     const [ board, setBoard ] = useState<SudokuBoard>(getEmptyBoard(boardSize))
@@ -56,6 +60,36 @@ export default function GameManager() {
     const [ confirmClearModalOpen, setConfirmClearModalOpen ] = useState<boolean>(false)
     const [ winModalOpen, setwinModalOpen ] = useState<boolean>(false)
     const [ alerts, setAlerts ] = useState<AlertState[]>([])
+
+    // run on first mount
+    useEffect(() => {
+        async function loadSaveData() {
+            console.log("loading saved data.")
+
+            // load user settings
+            userSettings = await getSettings() ?? null
+            if (!userSettings) {
+                console.log("no save data found.")
+                // initialize user settings
+                userSettings = {
+                    currentGameID: crypto.randomUUID()
+                }
+                return // user has no save data
+            }
+
+            // load last played game
+            const game = await getGame(userSettings.currentGameID)
+            if (!game) {
+                // game id not found
+                console.log("failed to fetch last played game (id not found).")
+                return
+            }
+
+            loadGame(game)
+        }
+
+        loadSaveData()
+    }, [])
 
     useEffect(() => {
         if (solution && lastChangeType == "digit") {
@@ -71,6 +105,49 @@ export default function GameManager() {
             setwinModalOpen(true)
         }
     }, [board])
+
+    function loadGame(game: Game) {
+        setBoard(game.board)
+        setSolution(game.solution)
+        // TODO: set other saved properties like timer
+
+        // TODO: this code can potentially trigger twice on site load. Uncommented until fix is found
+        // addAlert({
+        //     message: "Loaded prevous game.",
+        //     type: "info"
+        // })
+    }
+
+    async function saveGame() {
+        if (userSettings == null) {
+            throw new Error("Cannot save because user settings has not been initialized.")
+        }
+
+        const game: Game = {
+            id: userSettings.currentGameID,
+            name: "New Puzzle",
+            board: board,
+            solution: solution,
+            timer: 0, // TODO: add timer to app
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+        }
+
+        try {
+            await putGame(game)
+            await updateSettings(userSettings)
+            addAlert({
+                message: `game saved.`,
+                type: "success"
+            })
+        } catch (error) {
+            // TODO
+            addAlert({
+                message: "an error occured trying to save the game.",
+                type: "danger"
+            })
+        }
+    }
 
     function addAlert(alert: Omit<AlertState, "onClose" | "id" | "onExpire">) {
         setAlerts(prev => [... prev, {
@@ -133,7 +210,7 @@ export default function GameManager() {
         }
 
         addAlert({
-            message: "Puzzle verified. Solution attained.",
+            message: "Puzzle verified. Solution obtained.",
             type: "success"
         })
 
@@ -411,6 +488,11 @@ export default function GameManager() {
                 >Load Valid Puzzle</button>
             </div>
             <div className={style.buttonGroup}>
+                
+                <button // temp, replace with autosave
+                    onClick={saveGame}
+                >Save</button>
+
                 <button
                     onClick={() => {
                         // Open modal to confirm with user
@@ -425,12 +507,6 @@ export default function GameManager() {
             alerts={alerts}
         />
 
-        {/* {alertState && <AlertBanner 
-            message={alertState.message}
-            type={alertState.type}
-            onClose={() => setAlertState(null)}
-        />} */}
-        
         {/* modals */}
         <AnimatePresence>
             {confirmClearModalOpen && <ConfirmModal
