@@ -111,14 +111,13 @@ export default function GameManager() {
     function loadGame(game: Game) {
         setBoard(game.board)
         setSolution(game.solution)
+        // TODO: set other saved properties like timer
 
         if (game.solution) {
             if (checkSolved(game.board, game.solution)) {
-                puzzleSolved = true // prevents the win modal from appearing when a game with a completed board is loaded
+                puzzleSolved = true // prevents the win modal from appearing when a game with an already completed board is loaded
             }
         }
-        
-        // TODO: set other saved properties like timer
 
         // TODO: this code can potentially trigger twice on site load. Uncommented until fix is found
         // addAlert({
@@ -186,18 +185,8 @@ export default function GameManager() {
     }
 
     function setCurrentAsPuzzle(): void {
-        let boardCopy = produce(board, draft => {
-            for (let y = 0; y < draft.length; y++) {
-                for (let x = 0; x < draft[y].length; x++) {
-                    if (draft[y][x].value != null) {
-                        draft[y][x].isStatic = true
-                    }
-                }
-            }
-        })
-
         // verify puzzle
-        let result = trySolve(boardCopy.map(row => row.map(cell => cell.value ?? 0)))
+        let result = trySolve(board.map(row => row.map(cell => cell.value ?? 0)))
 
         if (!result.valid) {
             if (result.reason == "no solution") {
@@ -220,6 +209,16 @@ export default function GameManager() {
             
             return
         }
+
+        let boardCopy = produce(board, draft => {
+            for (let y = 0; y < draft.length; y++) {
+                for (let x = 0; x < draft[y].length; x++) {
+                    if (draft[y][x].value != null) {
+                        draft[y][x].isStatic = true
+                    }
+                }
+            }
+        })
 
         addAlert({
             message: "Puzzle verified. Solution obtained.",
@@ -533,8 +532,7 @@ export default function GameManager() {
                 }
             }).flat()
         }
-        changeHistory.push(change)
-        
+        changeHistory.push(change)     
 
         setBoard(getEmptyBoard(boardSize))
         setHighlightedCells(get2DArray(boardSize, boardSize, false))
@@ -567,7 +565,7 @@ export default function GameManager() {
                     onClick={() => setPencilMode("digit")}
                 >
                     <svg className={style.pencilModeButtonImage} fill="currentColor" width="800px" height="800px" viewBox="0 0 32 32" id="icon">
-                        <title>{"Digit [D]"}</title>
+                        <title>{"Digit mode [D]"}</title>
                         <rect x="1" y="1" width="30" height="30" rx="3" fill="none" stroke="currentColor" strokeWidth="1.6"/>
                         <path d="M16,10V22h0V10m1-1H12v2h3V21H12v2h8V21H17V9Z" transform="translate(-6, -6) scale(1.4)"/>
                     </svg>
@@ -577,7 +575,7 @@ export default function GameManager() {
                     onClick={() => setPencilMode("corner")}
                 >
                     <svg className={style.pencilModeButtonImage} fill="currentColor" width="800px" height="800px" viewBox="0 0 32 32" id="icon">
-                        <title>{"Corner pencil - [R]"}</title>
+                        <title>{"Corner pencil mark mode - [R]"}</title>
                         <rect x="1" y="1" width="30" height="30" rx="3" fill="none" stroke="currentColor" strokeWidth="1.6"/>
                         <path d="M16,10V22h0V10m1-1H12v2h3V21H12v2h8V21H17V9Z" transform="translate(-3, -2) scale(0.6)"/>
                     </svg>
@@ -587,7 +585,7 @@ export default function GameManager() {
                     onClick={() => setPencilMode("center")}
                 >
                     <svg className={style.pencilModeButtonImage} fill="currentColor" width="800px" height="800px" viewBox="0 0 32 32" id="icon">
-                        <title>{"Center pencil - [C]"}</title>
+                        <title>{"Center pencil mark mode - [C]"}</title>
                         <rect x="1" y="1" width="30" height="30" rx="3" fill="none" stroke="currentColor" strokeWidth="1.6"/>
                         <path d="M16,10V22h0V10m1-1H12v2h3V21H12v2h8V21H17V9Z" transform="translate(6.5, 6.5) scale(0.6)"/>
                     </svg>
@@ -596,12 +594,14 @@ export default function GameManager() {
             <div className={style.buttonGroup}>
                 <button
                     onClick={setCurrentAsPuzzle}
-                >Set as Puzzle</button>
+                >Set as puzzle</button>
                 <button
+                    className={solution ? "" : style.disabledButton}
+                    disabled={solution == null}
                     onClick={checkPuzzle}
-                >Check Puzzle</button>
+                >Check answers</button>
 
-                <button
+                {/* <button
                     onClick={() => {
                         // load valid puzzle (temp)
                         let validBoard = getEmptyBoard(boardSize)
@@ -613,15 +613,17 @@ export default function GameManager() {
                         setBoard(validBoard)
                         setSolution(null)
                     }}
-                >Load Valid Puzzle</button>
+                >Load Valid Puzzle</button> */}
             </div>
             <div className={style.buttonGroup}>
                 
                 <button // temp, replace with autosave
+                    className={style.infoButton}
                     onClick={saveGame}
                 >Save</button>
 
                 <button
+                    className={style.dangerButton}
                     onClick={() => {
                         // Open modal to confirm with user
                         setConfirmClearModalOpen(true)

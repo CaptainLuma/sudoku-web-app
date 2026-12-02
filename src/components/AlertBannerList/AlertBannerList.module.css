@@ -30,13 +30,13 @@ img {
 }
 
 .info {
-    background-color: rgb(67, 139, 201);
+    background-color: var(--info-color);
 }
 
 .success {
-    background-color: rgb(67, 139, 201);
+    background-color: var(--success-color);
 }
 
 .danger {
-    background-color: rgb(192, 58, 85);
+    background-color: var(--danger-color);
 }

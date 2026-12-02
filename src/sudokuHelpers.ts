@@ -56,10 +56,8 @@ export function getStringRep(board: SudokuBoard): string {
         for (let x = 0; x < board[y].length; x++) {
             const c = board[y][x].value == null ? "." :
                 board[y][x].value! > 0 ? String(board[y][x].value) : "."
-
             strBoard += c;
         }
-
         strBoard += '\n';
     }
 
@@ -70,6 +68,16 @@ export function checkSolved(board: SudokuBoard, solution: number[][]): boolean {
     for (let y = 0; y < board.length; y++) {
         for (let x = 0; x < board[y].length; x++) {
             if (board[y][x].value != solution[y][x]) 
+                return false
+        }
+    }
+    return true
+}
+
+export function isBoardEmpty(board: SudokuBoard): boolean {
+    for (let y = 0; y < board.length; y++) {
+        for (let x = 0; x < board[y].length; x++) {
+            if (board[y][x].value != null) 
                 return false
         }
     }

@@ -35,6 +35,20 @@ button {
     border-radius: 5px;
 }
 
+.disabledButton {
+    background-color: var(--fourth-background-color);
+    color: var(--secondary-text-color);
+    cursor: default;
+}
+
+.infoButton {
+    background-color: var(--info-color);
+}
+
+.dangerButton {
+    background-color: var(--danger-color);
+}
+
 .pencilButton {
     padding: 0px;
     border: none;
