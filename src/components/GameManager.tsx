@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react"
 import SudokuBoardDisplay from "./SudokuBoardDisplay";
-import { type SudokuBoard, type Vector2 } from "../models";
-import { getBoardCopy, getEmptyBoard, parseSudokuBoard } from "../sudokuHelpers";
-import { get2DArray } from "../arrayHelpers";
+import { type HistoryEntry, type SudokuBoard, type Vector2 } from "../models";
+import { checkSolved, getBoardCopy, getEmptyBoard, parseSudokuBoard } from "../sudokuHelpers";
+import { get2DArray, matrixMap } from "../arrayHelpers";
 import { produce } from "immer";
 import { trySolve } from "../solver/sudokuSolver";
 import style from "./GameManager.module.css"
@@ -15,6 +15,8 @@ import { getGame, putGame } from "../db/games";
 import { type Game, type Settings } from "../db/models";
 
 const boardSize = 9
+const maxUndoHistoryLength = 50 
+const maxRedoHistoryLength = 50 
 
 const validBoardString = parseSudokuBoard(`
     ....8..1.
@@ -45,11 +47,14 @@ type PencilMode = "digit" | "corner" | "center"
 let mouseDown = false
 let mouseWentDownOnBoard = false
 let shiftDown = false
+let ctrlDown = false
 let cellMouseIsOver: Vector2 | null = null
 let highlightMode: "highlight" | "erase" = "highlight"
 let lastChangeType: PencilMode = "digit"
 let userSettings: Settings | null = null
-
+let changeHistory: HistoryEntry[] = []
+let redoHistory: HistoryEntry[] = []
+let puzzleSolved = false
 export default function GameManager() {
     const [ board, setBoard ] = useState<SudokuBoard>(getEmptyBoard(boardSize))
     const [ highlightedCells, setHighlightedCells ] = useState<boolean[][]>(get2DArray(boardSize, boardSize, false))
@@ -94,21 +99,25 @@ export default function GameManager() {
     useEffect(() => {
         if (solution && lastChangeType == "digit") {
             // check if board is solved
-            for (let y = 0; y < board.length; y++) {
-                for (let x = 0; x < board[y].length; x++) {
-                    if (board[y][x].value != solution[y][x]) 
-                        return
-                }
+            if (checkSolved(board, solution)) {
+                if (!puzzleSolved) setwinModalOpen(true)
+                puzzleSolved = true
+            } else {
+                puzzleSolved = false
             }
-
-            // the puzzle is solved
-            setwinModalOpen(true)
         }
     }, [board])
 
     function loadGame(game: Game) {
         setBoard(game.board)
         setSolution(game.solution)
+
+        if (game.solution) {
+            if (checkSolved(game.board, game.solution)) {
+                puzzleSolved = true // prevents the win modal from appearing when a game with a completed board is loaded
+            }
+        }
+        
         // TODO: set other saved properties like timer
 
         // TODO: this code can potentially trigger twice on site load. Uncommented until fix is found
@@ -323,64 +332,127 @@ export default function GameManager() {
         }
     }
 
-    function handleBackSpacePressed() {
-        let nextBoard = produce(board, draft => {
-            for (let y = 0; y < board.length; y++) {
-                for (let x = 0; x < board[y].length; x++) {
-                    if (!highlightedCells[y][x]) continue
-                    if (board[y][x].isStatic) continue
+    function undo() {
+        const reversion = changeHistory.pop()
 
-                    if (pencilMode == "digit" && board[y][x].value != null) {
-                        draft[y][x].value = null
-                        draft[y][x].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
-                    } else if (pencilMode == "corner" && Array.from(board[y][x].cornerPencilMarks).length > 0) {
-                        draft[y][x].cornerPencilMarks = new Set()
-                    } else if (pencilMode == "center" && Array.from(board[y][x].centerPencilMarks).length > 0) {
-                        draft[y][x].centerPencilMarks = new Set()
-                    } else {
-                        // clear remaining values
-                        draft[y][x].value = null
-                        draft[y][x].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
-                        draft[y][x].cornerPencilMarks = new Set()
-                        draft[y][x].centerPencilMarks = new Set()
-                    }
-                }
-            }
-        })
+        if (!reversion) {
+            return // nothing left to undo, or maximum undos exceeded
+        }
 
-        setBoard(nextBoard)
+        const redoEntry: HistoryEntry = {
+            changes: []
+        }
+
+        setBoard(produce(board, draft => {
+            reversion?.changes.forEach(change => {
+                redoEntry.changes.push({
+                    cellX: change.cellX,
+                    cellY: change.cellY,
+                    originalCellState: board[change.cellY][change.cellX]
+                })
+
+                // revert cell to previous state
+                draft[change.cellY][change.cellX] = change.originalCellState
+            })
+        }))
+
+        // save redo history
+        redoHistory.push(redoEntry)
+        while (redoHistory.length > maxRedoHistoryLength) {
+            redoHistory.shift()
+        }
     }
 
-    function enterDigitIntoHighlightedCells(digit: number) {
-        let nextBoard: SudokuBoard = board
+    function redo() {
+        const reversion = redoHistory.pop()
 
-        nextBoard = produce(board, draft => {
+        if (!reversion) {
+            return // nothing left to redo, or maximum redos exceeded
+        }
+
+        const undoEntry: HistoryEntry = {
+            changes: []
+        }
+
+        setBoard(produce(board, draft => {
+            reversion?.changes.forEach(change => {
+                undoEntry.changes.push({
+                    cellX: change.cellX,
+                    cellY: change.cellY,
+                    originalCellState: board[change.cellY][change.cellX]
+                })
+
+                // revert cell to previous state
+                draft[change.cellY][change.cellX] = change.originalCellState
+            })
+        }))
+
+        // save undo history
+        changeHistory.push(undoEntry)
+        while (changeHistory.length > maxUndoHistoryLength) {
+            changeHistory.shift()
+        }
+    }
+
+    function enterDigitIntoHighlightedCells(digit: number | null) {
+        let numCellsChanged = 0
+        const historyEntry: HistoryEntry = {
+            changes: []
+        }
+
+        const nextBoard = produce(board, draft => {
             for (let y = 0; y < board.length; y++) {
                 for (let x = 0; x < board[y].length; x++) {
                     if (!highlightedCells[y][x]) continue
                     if (board[y][x].isStatic) continue
 
-                    if (pencilMode == "digit") {
-                        draft[y][x].value = digit
-                        draft[y][x].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
-                    } else if (pencilMode == "corner") {
-                        let newPencilMarks = new Set(board[y][x].cornerPencilMarks)
-                        
-                        if (board[y][x].cornerPencilMarks.has(digit)) {
-                            newPencilMarks.delete(digit)
-                        } else {
-                            newPencilMarks.add(digit)
-                        }
-                        draft[y][x].cornerPencilMarks = newPencilMarks
-                    } else if (pencilMode == "center") {
-                        let newPencilMarks = new Set(board[y][x].centerPencilMarks)
+                    numCellsChanged++
+                    historyEntry.changes.push({
+                        cellX: x,
+                        cellY: y,
+                        originalCellState: board[y][x]
+                    })
 
-                        if (board[y][x].centerPencilMarks.has(digit)) {
-                            newPencilMarks.delete(digit)
+                    if (digit == null) {
+                        // backspace
+                        if (pencilMode == "digit" && board[y][x].value != null) {
+                            draft[y][x].value = null
+                            draft[y][x].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
+                        } else if (pencilMode == "corner" && Array.from(board[y][x].cornerPencilMarks).length > 0) {
+                            draft[y][x].cornerPencilMarks = new Set()
+                        } else if (pencilMode == "center" && Array.from(board[y][x].centerPencilMarks).length > 0) {
+                            draft[y][x].centerPencilMarks = new Set()
                         } else {
-                            newPencilMarks.add(digit)
+                            // clear remaining values
+                            draft[y][x].value = null
+                            draft[y][x].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
+                            draft[y][x].cornerPencilMarks = new Set()
+                            draft[y][x].centerPencilMarks = new Set()
                         }
-                        draft[y][x].centerPencilMarks = newPencilMarks
+                    } else {
+                        // enter digit
+                        if (pencilMode == "digit") {
+                            draft[y][x].value = digit
+                            draft[y][x].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
+                        } else if (pencilMode == "corner") {
+                            let newPencilMarks = new Set(board[y][x].cornerPencilMarks)
+                            
+                            if (board[y][x].cornerPencilMarks.has(digit)) {
+                                newPencilMarks.delete(digit)
+                            } else {
+                                newPencilMarks.add(digit)
+                            }
+                            draft[y][x].cornerPencilMarks = newPencilMarks
+                        } else if (pencilMode == "center") {
+                            let newPencilMarks = new Set(board[y][x].centerPencilMarks)
+
+                            if (board[y][x].centerPencilMarks.has(digit)) {
+                                newPencilMarks.delete(digit)
+                            } else {
+                                newPencilMarks.add(digit)
+                            }
+                            draft[y][x].centerPencilMarks = newPencilMarks
+                        }
                     }
                 }
             }
@@ -389,11 +461,24 @@ export default function GameManager() {
         lastChangeType = pencilMode
 
         setBoard(nextBoard)
+
+        // save undo history
+        if (numCellsChanged > 0) {
+            changeHistory.push(historyEntry)
+            redoHistory = []
+            while (changeHistory.length > maxUndoHistoryLength) {
+                changeHistory.shift()
+            }
+        }
     }
 
     function onKeyPressed(event: React.KeyboardEvent) {
         if (event.key == "Shift") {
             shiftDown = true
+            return
+        }
+        if (event.key == "Control") {
+            ctrlDown = true
             return
         }
 
@@ -410,9 +495,16 @@ export default function GameManager() {
             setPencilMode("center")
             return
         }
-
+        if (event.key == "z" && ctrlDown) {
+            undo()
+            return
+        }
+        if (event.key == "y" && ctrlDown) {
+            redo()
+            return
+        }
         if (event.key == "Backspace") {
-            handleBackSpacePressed()
+            enterDigitIntoHighlightedCells(null)
             return
         }
         
@@ -425,11 +517,25 @@ export default function GameManager() {
     function onKeyReleased(event: React.KeyboardEvent) {
         if (event.key == "Shift") {
             shiftDown = false
-            return
+        } else if (event.key == "Control") {
+            ctrlDown = false
         }
     }
 
     function clearBoard() {
+        // add board to undo history
+        const change: HistoryEntry = {
+            changes: matrixMap(board, (cell, x, y) => {
+                return { 
+                    cellX: x,
+                    cellY: y,
+                    originalCellState: cell
+                }
+            }).flat()
+        }
+        changeHistory.push(change)
+        
+
         setBoard(getEmptyBoard(boardSize))
         setHighlightedCells(get2DArray(boardSize, boardSize, false))
         setSolution(null)
@@ -462,7 +568,7 @@ export default function GameManager() {
                 >
                     <svg className={style.pencilModeButtonImage} fill="currentColor" width="800px" height="800px" viewBox="0 0 32 32" id="icon">
                         <title>{"Digit [D]"}</title>
-                        <rect x="1" y="1" width="30" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                        <rect x="1" y="1" width="30" height="30" rx="3" fill="none" stroke="currentColor" strokeWidth="1.6"/>
                         <path d="M16,10V22h0V10m1-1H12v2h3V21H12v2h8V21H17V9Z" transform="translate(-6, -6) scale(1.4)"/>
                     </svg>
                 </button>
@@ -472,7 +578,7 @@ export default function GameManager() {
                 >
                     <svg className={style.pencilModeButtonImage} fill="currentColor" width="800px" height="800px" viewBox="0 0 32 32" id="icon">
                         <title>{"Corner pencil - [R]"}</title>
-                        <rect x="1" y="1" width="30" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                        <rect x="1" y="1" width="30" height="30" rx="3" fill="none" stroke="currentColor" strokeWidth="1.6"/>
                         <path d="M16,10V22h0V10m1-1H12v2h3V21H12v2h8V21H17V9Z" transform="translate(-3, -2) scale(0.6)"/>
                     </svg>
                 </button>
@@ -482,7 +588,7 @@ export default function GameManager() {
                 >
                     <svg className={style.pencilModeButtonImage} fill="currentColor" width="800px" height="800px" viewBox="0 0 32 32" id="icon">
                         <title>{"Center pencil - [C]"}</title>
-                        <rect x="1" y="1" width="30" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                        <rect x="1" y="1" width="30" height="30" rx="3" fill="none" stroke="currentColor" strokeWidth="1.6"/>
                         <path d="M16,10V22h0V10m1-1H12v2h3V21H12v2h8V21H17V9Z" transform="translate(6.5, 6.5) scale(0.6)"/>
                     </svg>
                 </button>

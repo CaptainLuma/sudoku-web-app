@@ -65,3 +65,13 @@ export function getStringRep(board: SudokuBoard): string {
 
     return strBoard;
 }
+
+export function checkSolved(board: SudokuBoard, solution: number[][]): boolean {
+    for (let y = 0; y < board.length; y++) {
+        for (let x = 0; x < board[y].length; x++) {
+            if (board[y][x].value != solution[y][x]) 
+                return false
+        }
+    }
+    return true
+}
