@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react"
+import { useWindowKeyboard } from "../hooks/useWindowKeyboard"
 import SudokuBoardDisplay from "./SudokuBoardDisplay";
 import { type HistoryEntry, type SudokuBoard, type Vector2 } from "../models";
 import { checkSolved, getBoardCopy, getEmptyBoard, isBoardEmpty, parseSudokuBoard } from "../sudokuHelpers";
@@ -108,6 +109,15 @@ export default function GameManager() {
             }
         }
     }, [board])
+
+    useWindowKeyboard({
+        onKeyDown: onKeyPressed,
+        onKeyUp: onKeyReleased,
+        onWindowBlur: () => {
+            shiftDownRef.current = false
+            ctrlDownRef.current = false
+        }
+    })
 
     function loadGame(game: Game) {
         setBoard(game.board)
@@ -495,7 +505,7 @@ export default function GameManager() {
         }
     }
 
-    function onKeyPressed(event: React.KeyboardEvent) {
+    function onKeyPressed(event: KeyboardEvent) {
         if (event.key == "Shift") {
             shiftDownRef.current = true
             return
@@ -537,7 +547,7 @@ export default function GameManager() {
         enterDigitIntoHighlightedCells(Number(event.key))        
     }
 
-    function onKeyReleased(event: React.KeyboardEvent) {
+    function onKeyReleased(event: KeyboardEvent) {
         if (event.key == "Shift") {
             shiftDownRef.current = false
         } else if (event.key == "Control") {
@@ -565,8 +575,6 @@ export default function GameManager() {
 
     return (<div 
         className={style.content}
-        onKeyDown={(event) => onKeyPressed(event)}
-        onKeyUp={(event) => onKeyReleased(event)}
         onMouseDown={onMouseDown}
         onMouseUp={onMouseUp}
     >
