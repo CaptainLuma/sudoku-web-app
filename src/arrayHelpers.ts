@@ -31,3 +31,15 @@ export function matrixMap<T, TOut>(matrix: T[][], callback: (item: T, x: number,
     }
     return mapped
 }
+
+export function matrixFilter<T>(matrix: T[][], callback: (item: T, x: number, y: number) => boolean): T[] {
+    const filtered: T[] = []
+    for (let y = 0; y < matrix.length; y++) {
+        for (let x = 0; x < matrix[y].length; x++) {
+            if (callback(matrix[y][x], x, y)) {
+                filtered.push(matrix[y][x])
+            }
+        }
+    }
+    return filtered
+}

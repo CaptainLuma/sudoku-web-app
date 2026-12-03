@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import SudokuBoardDisplay from "./SudokuBoardDisplay";
 import { type HistoryEntry, type SudokuBoard, type Vector2 } from "../models";
-import { checkSolved, getBoardCopy, getEmptyBoard, parseSudokuBoard } from "../sudokuHelpers";
-import { get2DArray, matrixForEach, matrixMap } from "../arrayHelpers";
+import { checkSolved, getBoardCopy, getEmptyBoard, isBoardEmpty, parseSudokuBoard } from "../sudokuHelpers";
+import { get2DArray, matrixFilter, matrixForEach, matrixMap } from "../arrayHelpers";
 import { produce } from "immer";
 import { trySolveSudoku } from "../solver/sudokuSolver";
 import style from "./GameManager.module.css"
@@ -44,18 +44,19 @@ const validBoardString = parseSudokuBoard(`
 
 type PencilMode = "digit" | "corner" | "center"
 
-let mouseDown = false
-let mouseWentDownOnBoard = false
-let shiftDown = false
-let ctrlDown = false
-let cellMouseIsOver: Vector2 | null = null
-let highlightMode: "highlight" | "erase" = "highlight"
-let lastChangeType: PencilMode = "digit"
-let userSettings: Settings | null = null
-let changeHistory: HistoryEntry[] = []
-let redoHistory: HistoryEntry[] = []
-let puzzleSolved = false
 export default function GameManager() {
+    const mouseDownRef = useRef(false)
+    const mouseWentDownOnBoardRef = useRef(false)
+    const shiftDownRef = useRef(false)
+    const ctrlDownRef = useRef(false)
+    const cellMouseIsOverRef = useRef<Vector2 | null>(null)
+    const highlightModeRef = useRef<"highlight" | "erase">("highlight")
+    const lastChangeTypeRef = useRef<PencilMode>("digit")
+    const userSettingsRef = useRef<Settings | null>(null)
+    const changeHistoryRef = useRef<HistoryEntry[]>([])
+    const redoHistoryRef = useRef<HistoryEntry[]>([])
+    const puzzleSolvedRef = useRef(false)
+
     const [ board, setBoard ] = useState<SudokuBoard>(getEmptyBoard(boardSize))
     const [ highlightedCells, setHighlightedCells ] = useState<boolean[][]>(get2DArray(boardSize, boardSize, false))
     const [ solution, setSolution ] = useState<number[][] | null>(null)
@@ -72,18 +73,18 @@ export default function GameManager() {
             console.log("loading saved data.")
 
             // load user settings
-            userSettings = await getSettings() ?? null
-            if (!userSettings) {
+            userSettingsRef.current = await getSettings() ?? null
+            if (!userSettingsRef.current) {
                 console.log("no save data found.")
                 // initialize user settings
-                userSettings = {
+                userSettingsRef.current = {
                     currentGameID: crypto.randomUUID()
                 }
                 return // user has no save data
             }
 
             // load last played game
-            const game = await getGame(userSettings.currentGameID)
+            const game = await getGame(userSettingsRef.current.currentGameID)
             if (!game) {
                 // game id not found
                 console.log("failed to fetch last played game (id not found).")
@@ -97,13 +98,13 @@ export default function GameManager() {
     }, [])
 
     useEffect(() => {
-        if (solution && lastChangeType == "digit") {
+        if (solution && lastChangeTypeRef.current == "digit") {
             // check if board is solved
             if (checkSolved(board, solution)) {
-                if (!puzzleSolved) setwinModalOpen(true)
-                puzzleSolved = true
+                if (!puzzleSolvedRef.current) setwinModalOpen(true)
+                puzzleSolvedRef.current = true
             } else {
-                puzzleSolved = false
+                puzzleSolvedRef.current = false
             }
         }
     }, [board])
@@ -115,7 +116,7 @@ export default function GameManager() {
 
         if (game.solution) {
             if (checkSolved(game.board, game.solution)) {
-                puzzleSolved = true // prevents the win modal from appearing when a game with an already completed board is loaded
+                puzzleSolvedRef.current = true // prevents the win modal from appearing when a game with an already completed board is loaded
             }
         }
 
@@ -127,15 +128,15 @@ export default function GameManager() {
     }
 
     async function saveGame() {
-        if (userSettings == null) {
+        if (userSettingsRef.current == null) {
             console.log("User settings was never initialized. Creating new user settings.")
-            userSettings = {
+            userSettingsRef.current = {
                 currentGameID: crypto.randomUUID()
             }
         }
 
         const game: Game = {
-            id: userSettings.currentGameID,
+            id: userSettingsRef.current.currentGameID,
             name: "New Puzzle",
             board: board,
             solution: solution,
@@ -146,7 +147,7 @@ export default function GameManager() {
 
         try {
             await putGame(game)
-            await updateSettings(userSettings)
+            await updateSettings(userSettingsRef.current)
             addAlert({
                 message: `game saved.`,
                 type: "success"
@@ -175,16 +176,18 @@ export default function GameManager() {
     }
 
     function getNumHighlightedCells(): number {
-        let count = 0
-        for (let y = 0; y < highlightedCells.length; y++) {
-            for (let x = 0; x < highlightedCells[y].length; x++) {
-                if (highlightedCells[y][x]) count++
-            }
-        }
-        return count
+        return matrixFilter(highlightedCells, c => c).length
     }
 
     function setCurrentAsPuzzle(): void {
+        if (isBoardEmpty(board)) {
+            addAlert({
+                message: "Enter a puzzle first to begin solving.",
+                type: "info"
+            })
+            return
+        }
+
         // verify puzzle
         let result = trySolveSudoku(board.map(row => row.map(cell => cell.value ?? 0)))
 
@@ -288,66 +291,64 @@ export default function GameManager() {
     }
 
     function onMouseOverCell(x: number, y: number): void {
-        cellMouseIsOver = {x: x, y: y}
+        cellMouseIsOverRef.current = {x: x, y: y}
 
-        if (mouseDown) {
+        if (mouseDownRef.current) {
             // highlight
             setHighlightedCells(produce(highlightedCells, draft => {
-                draft[y][x] = highlightMode == "highlight"
+                draft[y][x] = highlightModeRef.current == "highlight"
             }))
         }
     }
 
     function onMouseDown() {
         // mouse was clicked
-        if (!cellMouseIsOver) {
+        if (!cellMouseIsOverRef.current) {
             // mouse is not on the board
-            mouseWentDownOnBoard = false
+            mouseWentDownOnBoardRef.current = false
             return 
         }
-        mouseWentDownOnBoard = true
+        mouseWentDownOnBoardRef.current = true
 
-        if (shiftDown) {
+        if (shiftDownRef.current) {
             // set highlight mode based on the current cell
-            highlightMode = highlightedCells[cellMouseIsOver!.y][cellMouseIsOver!.x] ? "erase" : "highlight"
+            highlightModeRef.current = highlightedCells[cellMouseIsOverRef.current.y][cellMouseIsOverRef.current.x] ? "erase" : "highlight"
 
             setHighlightedCells(produce(highlightedCells, draft => {
-                draft[cellMouseIsOver!.y][cellMouseIsOver!.x] = highlightMode == "highlight"
+                draft[cellMouseIsOverRef.current!.y][cellMouseIsOverRef.current!.x] = highlightModeRef.current == "highlight"
             }))
         } else {
-            
-
-            if (highlightedCells[cellMouseIsOver.y][cellMouseIsOver.x] && getNumHighlightedCells() == 1) {
+            if (highlightedCells[cellMouseIsOverRef.current.y][cellMouseIsOverRef.current.x] && getNumHighlightedCells() == 1) {
                 // if the only cell that is highlighted is clicked, un-highlight it
-                highlightMode = "erase"
+                highlightModeRef.current = "erase"
                 setHighlightedCells(produce(highlightedCells, draft => {
-                    draft[cellMouseIsOver!.y][cellMouseIsOver!.x] = highlightMode == "highlight"
+                    draft[cellMouseIsOverRef.current!.y][cellMouseIsOverRef.current!.x] = highlightModeRef.current == "highlight"
                 }))
             } else {
                 // if mouse was clicked on the board and multiple cells are highlighted, unhighlight all cells, and highlight the cell that was clicked
-                highlightMode = "highlight"
+                highlightModeRef.current = "highlight"
                 let nextHighlightedCells = get2DArray(boardSize, boardSize, false)
-                nextHighlightedCells[cellMouseIsOver.y][cellMouseIsOver.x] = highlightMode == "highlight"
+                nextHighlightedCells[cellMouseIsOverRef.current.y][cellMouseIsOverRef.current.x] = highlightModeRef.current == "highlight"
                 setHighlightedCells(nextHighlightedCells)
             }
         }
 
-        mouseDown = true
+        mouseDownRef.current = true
     }
 
     function onMouseUp() {
-        mouseDown = false
+        mouseDownRef.current = false
     }
 
     function onBoardContainerClicked() {
-        if (cellMouseIsOver == null && !mouseWentDownOnBoard && !shiftDown) {
+        if (cellMouseIsOverRef.current == null && !mouseWentDownOnBoardRef.current && !shiftDownRef.current) {
             // the user clicked off of the board, un-highlight all cells
             setHighlightedCells(get2DArray(boardSize, boardSize, false))
         }
     }
 
     function undo() {
-        const reversion = changeHistory.pop()
+        const reversion = changeHistoryRef.current.pop()
 
         if (!reversion) {
             return // nothing left to undo, or maximum undos exceeded
@@ -371,14 +372,14 @@ export default function GameManager() {
         }))
 
         // save redo history
-        redoHistory.push(redoEntry)
-        while (redoHistory.length > maxRedoHistoryLength) {
-            redoHistory.shift()
+        redoHistoryRef.current.push(redoEntry)
+        while (redoHistoryRef.current.length > maxRedoHistoryLength) {
+            redoHistoryRef.current.shift()
         }
     }
 
     function redo() {
-        const reversion = redoHistory.pop()
+        const reversion = redoHistoryRef.current.pop()
 
         if (!reversion) {
             return // nothing left to redo, or maximum redos exceeded
@@ -402,9 +403,9 @@ export default function GameManager() {
         }))
 
         // save undo history
-        changeHistory.push(undoEntry)
-        while (changeHistory.length > maxUndoHistoryLength) {
-            changeHistory.shift()
+        changeHistoryRef.current.push(undoEntry)
+        while (changeHistoryRef.current.length > maxUndoHistoryLength) {
+            changeHistoryRef.current.shift()
         }
     }
 
@@ -432,9 +433,9 @@ export default function GameManager() {
                         if (pencilMode == "digit" && board[y][x].value != null) {
                             draft[y][x].value = null
                             draft[y][x].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
-                        } else if (pencilMode == "corner" && Array.from(board[y][x].cornerPencilMarks).length > 0) {
+                        } else if (pencilMode == "corner" && Array.from(board[y][x].cornerPencilMarks).length > 0 && board[y][x].value == null) {
                             draft[y][x].cornerPencilMarks = new Set()
-                        } else if (pencilMode == "center" && Array.from(board[y][x].centerPencilMarks).length > 0) {
+                        } else if (pencilMode == "center" && Array.from(board[y][x].centerPencilMarks).length > 0 && board[y][x].value == null) {
                             draft[y][x].centerPencilMarks = new Set()
                         } else {
                             // clear remaining values
@@ -446,9 +447,15 @@ export default function GameManager() {
                     } else {
                         // enter digit
                         if (pencilMode == "digit") {
-                            draft[y][x].value = digit
-                            draft[y][x].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
+                            if (board[y][x].value == digit) {
+                                draft[y][x].value = null
+                            } else {
+                                draft[y][x].value = digit
+                                draft[y][x].isIncorrect = false // if the user changes an incorrect digit, it should no longer display as incorrect
+                            }
                         } else if (pencilMode == "corner") {
+                            if (board[y][x].value != null) continue // don't add pencil marks to cells that already contain digits
+
                             let newPencilMarks = new Set(board[y][x].cornerPencilMarks)
                             
                             if (board[y][x].cornerPencilMarks.has(digit)) {
@@ -458,6 +465,8 @@ export default function GameManager() {
                             }
                             draft[y][x].cornerPencilMarks = newPencilMarks
                         } else if (pencilMode == "center") {
+                            if (board[y][x].value != null) continue // don't add pencil marks to cells that already contain digits
+
                             let newPencilMarks = new Set(board[y][x].centerPencilMarks)
 
                             if (board[y][x].centerPencilMarks.has(digit)) {
@@ -472,27 +481,27 @@ export default function GameManager() {
             }
         })
 
-        lastChangeType = pencilMode
+        lastChangeTypeRef.current = pencilMode
 
         setBoard(nextBoard)
 
         // save undo history
         if (numCellsChanged > 0) {
-            changeHistory.push(historyEntry)
-            redoHistory = []
-            while (changeHistory.length > maxUndoHistoryLength) {
-                changeHistory.shift()
+            changeHistoryRef.current.push(historyEntry)
+            redoHistoryRef.current = []
+            while (changeHistoryRef.current.length > maxUndoHistoryLength) {
+                changeHistoryRef.current.shift()
             }
         }
     }
 
     function onKeyPressed(event: React.KeyboardEvent) {
         if (event.key == "Shift") {
-            shiftDown = true
+            shiftDownRef.current = true
             return
         }
         if (event.key == "Control") {
-            ctrlDown = true
+            ctrlDownRef.current = true
             return
         }
 
@@ -509,11 +518,11 @@ export default function GameManager() {
             setPencilMode("center")
             return
         }
-        if (event.key == "z" && ctrlDown) {
+        if (event.key == "z" && ctrlDownRef.current) {
             undo()
             return
         }
-        if (event.key == "y" && ctrlDown) {
+        if (event.key == "y" && ctrlDownRef.current) {
             redo()
             return
         }
@@ -530,9 +539,9 @@ export default function GameManager() {
 
     function onKeyReleased(event: React.KeyboardEvent) {
         if (event.key == "Shift") {
-            shiftDown = false
+            shiftDownRef.current = false
         } else if (event.key == "Control") {
-            ctrlDown = false
+            ctrlDownRef.current = false
         }
     }
 
@@ -547,7 +556,7 @@ export default function GameManager() {
                 }
             }).flat()
         }
-        changeHistory.push(change)     
+        changeHistoryRef.current.push(change)
 
         setBoard(getEmptyBoard(boardSize))
         setHighlightedCells(get2DArray(boardSize, boardSize, false))
@@ -569,7 +578,7 @@ export default function GameManager() {
                 board={board}
                 highlightedCells={highlightedCells}
                 onMouseOverCell={onMouseOverCell}
-                onMouseLeave={() => cellMouseIsOver = null}
+                onMouseLeave={() => cellMouseIsOverRef.current = null}
             />
         </div>
 
