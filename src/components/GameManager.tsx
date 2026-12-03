@@ -9,11 +9,11 @@ import { trySolveSudoku } from "../solver/sudokuSolver";
 import style from "./GameManager.module.css"
 import ConfirmModal from "./ConfirmModal/ConfirmModal";
 import AlertBannerList from "./AlertBannerList/AlertBannerList";
-import { type AlertState } from "./AlertBannerList/AlertBannerList";
 import { AnimatePresence } from "motion/react";
 import { getSettings, updateSettings } from "../db/settings";
 import { getGame, putGame } from "../db/games";
 import { type Game, type Settings } from "../db/models";
+import { useAlerts } from "../hooks/useAlerts";
 
 const boardSize = 9
 const maxUndoHistoryLength = 50 
@@ -66,7 +66,8 @@ export default function GameManager() {
     // modals and alerts
     const [ confirmClearModalOpen, setConfirmClearModalOpen ] = useState<boolean>(false)
     const [ winModalOpen, setwinModalOpen ] = useState<boolean>(false)
-    const [ alerts, setAlerts ] = useState<AlertState[]>([])
+    // const [ alerts, setAlerts ] = useState<AlertState[]>([])
+    const { alerts, addAlert } = useAlerts()
 
     // run on first mount
     useEffect(() => {
@@ -169,20 +170,6 @@ export default function GameManager() {
                 type: "danger"
             })
         }
-    }
-
-    function addAlert(alert: Omit<AlertState, "onClose" | "id" | "onExpire">) {
-        setAlerts(prev => [... prev, {
-            message: alert.message,
-            type: alert.type,
-            onClose: (a) => removeAlert(a),
-            onExpire: (a) => removeAlert(a),
-            id: crypto.randomUUID()
-        }])
-    }
-
-    function removeAlert(alert: AlertState) {
-        setAlerts(prev => prev.filter(a => a !== alert))
     }
 
     function getNumHighlightedCells(): number {
