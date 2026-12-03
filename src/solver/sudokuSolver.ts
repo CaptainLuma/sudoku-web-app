@@ -1,3 +1,4 @@
+import { type Vector2 } from "../models";
 
 const allDigits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 // numbers less than 1 are considered empty
@@ -8,66 +9,112 @@ type TrySolveResult = {
 } | {
     valid: false
     reason: "no solution" | "multiple solutions found"
-    board: number[][] | null
+} | {
+    valid: false
+    reason: "contains conflicting digits"
+    conflictingDigits: Vector2[]
 }
 
 function get2DCopy<T>(arr: T[][]): T[][] {
     return arr.map(row => [...row]);
 }
 
+/**
+ * Attempts to solves a sudoku board. Validates the incoming board first
+ * @param board the board to be solved (is not modified)
+ * @returns a valid result and the solution if only one solution was found, or a non-valid result if multiple or no solutions were found, or if the incoming board contains conflicting digits
+ */
+export function trySolveSudoku(board: number[][]): TrySolveResult {
+    const boardCopy = get2DCopy(board) // don't modify incoming board
+    // verify that their are no conflicting digits in the puzzle
+
+    const conflictingDigits: Vector2[] = []
+    for (let y = 0; y < boardCopy.length; y++) {
+        for (let x = 0; x < boardCopy[y].length; x++) {
+            const digit = boardCopy[y][x]
+            if (digit < 1) continue
+
+            // to see if this digit is contained in the row, column, or box, we must first remove the digit (because the function searches the entire row/column/box including this cell)
+            boardCopy[y][x] = 0
+            const possibleDigits = getPossibleDigitsForCell(boardCopy, x, y)
+
+            if (!possibleDigits.includes(digit)) {
+                conflictingDigits.push({x: x, y: y})
+            }
+
+            // place digit back
+            boardCopy[y][x] = digit
+        }
+    }
+
+    if (conflictingDigits.length > 0) {
+        return {
+            valid: false,
+            reason: "contains conflicting digits",
+            conflictingDigits
+        }
+    }
+
+    // the initial puzzle has been verified, now check if there is only one solution
+    return trySolve(boardCopy)
+}
+
+/**
+ * Attempts to solves a sudoku board. Assumes the incoming board doesn't already have conflicting digits
+ * @param board the board to be solved (is not modified)
+ * @param rowStart the row to begin searching at (leave blank unless calling from self)
+ * @returns a valid result and the solution if only one solution was found, or a non-valid result if multiple or no solutions were found
+ */
 export function trySolve(board: number[][], rowStart: number = 0): TrySolveResult {
     for (let y = rowStart; y < board.length; y++) {
         for (let x = 0; x < board[y].length; x++) {
-            if (board[y][x] < 1) {
-                // recursively attempt to solve this digit
-                let possibleDigits = getPossibleDigitsForCell(board, x, y)
+            if (board[y][x] > 0) continue
+                
+            // recursively attempt to solve this digit
+            const possibleDigits = getPossibleDigitsForCell(board, x, y)
 
-                if (possibleDigits.length == 0) {
-                    // no possible digits for this cell. Board is invalid
-                    return {
-                        valid: false,
-                        reason: "no solution",
-                        board: null
-                    }
-                }
-
-                let validResult: TrySolveResult | null = null
-                for (let digit of possibleDigits) {
-                    let boardCopy = get2DCopy(board)
-
-                    boardCopy[y][x] = digit
-                    
-                    let result = trySolve(boardCopy, rowStart)
-
-                    if (result.valid == false && result.reason == "multiple solutions found") {
-                        // if multiple solutions are found, return early to avoid potentially scouting through 1000's of solutions
-                        return result
-                    }
-
-                    if (result.valid) {
-                        if (validResult != null) {
-                            // multiple solutions found
-                            return {
-                                valid: false,
-                                reason: "multiple solutions found",
-                                board: null,
-                            }
-                        }
-
-                        validResult = result
-                    }
-                }
-
-                if (validResult) {
-                    return validResult
-                }
-
-                // no valid results for each digit tried, the puzzle is invalid
+            if (possibleDigits.length == 0) {
+                // no possible digits for this cell. Board is invalid
                 return {
                     valid: false,
                     reason: "no solution",
-                    board: null
                 }
+            }
+
+            let validResult: TrySolveResult | null = null
+            for (let digit of possibleDigits) {
+                let boardCopy = get2DCopy(board)
+
+                boardCopy[y][x] = digit
+                
+                let result = trySolve(boardCopy, rowStart)
+
+                if (result.valid == false && result.reason == "multiple solutions found") {
+                    // if multiple solutions are found, return early to avoid potentially scouting through 1000's of solutions
+                    return result
+                }
+
+                if (result.valid) {
+                    if (validResult != null) {
+                        // multiple solutions found
+                        return {
+                            valid: false,
+                            reason: "multiple solutions found",
+                        }
+                    }
+
+                    validResult = result
+                }
+            }
+
+            if (validResult) {
+                return validResult
+            }
+
+            // no valid results for each digit tried, the puzzle is invalid
+            return {
+                valid: false,
+                reason: "no solution",
             }
         }
     }

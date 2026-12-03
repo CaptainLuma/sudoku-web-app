@@ -2,9 +2,9 @@ import { useState, useEffect } from "react"
 import SudokuBoardDisplay from "./SudokuBoardDisplay";
 import { type HistoryEntry, type SudokuBoard, type Vector2 } from "../models";
 import { checkSolved, getBoardCopy, getEmptyBoard, parseSudokuBoard } from "../sudokuHelpers";
-import { get2DArray, matrixMap } from "../arrayHelpers";
+import { get2DArray, matrixForEach, matrixMap } from "../arrayHelpers";
 import { produce } from "immer";
-import { trySolve } from "../solver/sudokuSolver";
+import { trySolveSudoku } from "../solver/sudokuSolver";
 import style from "./GameManager.module.css"
 import ConfirmModal from "./ConfirmModal/ConfirmModal";
 import AlertBannerList from "./AlertBannerList/AlertBannerList";
@@ -186,7 +186,7 @@ export default function GameManager() {
 
     function setCurrentAsPuzzle(): void {
         // verify puzzle
-        let result = trySolve(board.map(row => row.map(cell => cell.value ?? 0)))
+        let result = trySolveSudoku(board.map(row => row.map(cell => cell.value ?? 0)))
 
         if (!result.valid) {
             if (result.reason == "no solution") {
@@ -200,12 +200,27 @@ export default function GameManager() {
                     message: "This puzzle has multiple solutions.",
                     type: "danger"
                 })
+            } else if (result.reason == "contains conflicting digits") {
+                addAlert({
+                    message: "Could not set the puzzle because it has conflicting digits.",
+                    type: "danger"
+                })
             } else {
                 addAlert({
                     message: "The puzzle is invalid.",
                     type: "danger"
                 })
             }
+
+            setBoard(produce(board, draft => {
+                matrixForEach(draft, cell => cell.isIncorrect = false)
+
+                if (result.reason == "contains conflicting digits") {
+                    result.conflictingDigits.forEach(pos => {
+                        draft[pos.y][pos.x].isIncorrect = true
+                    })
+                }
+            }))
             
             return
         }

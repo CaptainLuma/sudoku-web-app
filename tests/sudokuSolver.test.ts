@@ -5,6 +5,7 @@ import {
     getDigitsInColumn,
     getDigitsInRow,
     getPossibleDigitsForCell,
+    trySolveSudoku,
 } from "../src/solver/sudokuSolver";
 
 function parseSudokuBoard(input: string): number[][] {
@@ -250,15 +251,17 @@ describe("trySolve", () => {
         const inputBoard = parseSudokuBoard(board)
         const expectedBoard = parseSudokuBoard(solution)
 
-        const result = trySolve(inputBoard);
+        const result = trySolveSudoku(inputBoard);
 
         // console.log(result.valid ? getStringRep(result.board) : "no board returned")
         // console.log(getStringRep(expectedBoard))
 
         expect(result.valid, (!result.valid ? result.reason : "")).toBe(true);
-        expect(result.board).not.toBeNull();
-
-        expect(result.board).toEqual(expectedBoard);
+        
+        if (result.valid) {
+            expect(result.board).not.toBeNull();
+            expect(result.board).toEqual(expectedBoard);
+        }
     });
 
     const testCasesMultSolutions = [
@@ -293,7 +296,7 @@ describe("trySolve", () => {
     it.each(testCasesMultSolutions)("should reject board with multiple solutions.", ({ board }) => {
         const inputBoard = parseSudokuBoard(board)
 
-        const result = trySolve(inputBoard);
+        const result = trySolveSudoku(inputBoard);
 
         // console.log(getStringRep(result.board!))
         // console.log(getStringRep(expectedBoard))
