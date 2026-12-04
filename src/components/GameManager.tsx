@@ -45,6 +45,7 @@ export default function GameManager() {
     // modals and alerts
     const [ confirmClearModalOpen, setConfirmClearModalOpen ] = useState<boolean>(false)
     const [ winModalOpen, setwinModalOpen ] = useState<boolean>(false)
+    const [ confirmSetPuzzleModalOpen, setConfirmSetPuzzleModalOpen ] = useState<boolean>(false)
     // const [ alerts, setAlerts ] = useState<AlertState[]>([])
     const { alerts, addAlert } = useAlerts()
 
@@ -146,7 +147,7 @@ export default function GameManager() {
             await putGame(game)
             await updateSettings(userSettingsRef.current)
             addAlert({
-                message: `game saved.`,
+                message: `game saved. You may close this tab.`,
                 type: "success"
             })
         } catch (error) {
@@ -209,7 +210,7 @@ export default function GameManager() {
         if (isBoardEmpty(board)) {
             addAlert({
                 message: "Enter a puzzle first to begin solving.",
-                type: "info"
+                type: "warn"
             })
             return
         }
@@ -649,7 +650,13 @@ export default function GameManager() {
                 >Generate puzzle</button>
 
                 <button
-                    onClick={setCurrentAsPuzzle}
+                    onClick={() => {
+                        if (solution) {
+                            setConfirmSetPuzzleModalOpen(true)
+                        } else {
+                            setCurrentAsPuzzle()
+                        }
+                    } }
                 >Set current as puzzle</button>
 
                 <button
@@ -702,6 +709,18 @@ export default function GameManager() {
                     setwinModalOpen(false)
                 }}
                 yesButtonText="Return"
+            />}
+
+            {confirmSetPuzzleModalOpen && <ConfirmModal
+                key="setPuzzle"
+                message="A Puzzle has already been set. Do you want to set it again."
+                onYes={() => {
+                    setCurrentAsPuzzle()
+                    setConfirmSetPuzzleModalOpen(false)
+                }}
+                onNo={() => {
+                    setConfirmSetPuzzleModalOpen(false)
+                }}
             />}
         </AnimatePresence>
     </div>)

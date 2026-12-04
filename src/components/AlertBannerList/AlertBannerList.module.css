@@ -21,6 +21,8 @@
 
     display: flex;
     gap: 10px;
+
+    width: fit-content;
 }
 
 img {
@@ -39,4 +41,8 @@ img {
 
 .danger {
     background-color: var(--danger-color);
+}
+
+.warn {
+    background-color: var(--warn-color);
 }

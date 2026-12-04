@@ -3,7 +3,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react"
 import style from "./AlertBannerList.module.css"
 import imageClose from "../../assets/close-ellipse.svg"
 
-export type AlertType = "info" | "success" | "danger"
+export type AlertType = "info" | "success" | "danger" | "warn"
 
 export interface AlertState {
     message: string
@@ -35,7 +35,8 @@ const AlertBanner = forwardRef<HTMLDivElement, AlertBannerProps>(function AlertB
     classList.push(
         alert.type == "info" ? style.info :
         alert.type == "success" ? style.success :
-        alert.type == "danger" ? style.danger : ""
+        alert.type == "danger" ? style.danger :
+        alert.type == "warn" ? style.warn : ""
     )
 
     return <motion.div
