@@ -253,7 +253,9 @@ describe("trySolve", () => {
 
         const result = trySolveSudoku(inputBoard);
 
-        // console.log(result.valid ? getStringRep(result.board) : "no board returned")
+        // console.log("returned board:")
+        // console.log(result.board ? getStringRep(result.board) : "no board returned")
+        // console.log("expected board:")
         // console.log(getStringRep(expectedBoard))
 
         expect(result.valid, (!result.valid ? result.reason : "")).toBe(true);
@@ -290,6 +292,19 @@ describe("trySolve", () => {
                 .........
                 .........
             `
+        }, 
+        {
+            board: `
+                2........
+                .3......6
+                ......4..
+                .........
+                .........
+                .........
+                .......2.
+                .7.......
+                ..5......
+            `
         }
     ]
 
@@ -298,8 +313,8 @@ describe("trySolve", () => {
 
         const result = trySolveSudoku(inputBoard);
 
-        // console.log(getStringRep(result.board!))
-        // console.log(getStringRep(expectedBoard))
+        // console.log("returned board:")
+        // console.log(result.board ? getStringRep(result.board) : "no board returned")
 
         expect(result.valid).toBe(false);
 

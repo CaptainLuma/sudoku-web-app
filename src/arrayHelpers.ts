@@ -13,6 +13,22 @@ export function get2DArray<T>(length: number, height: number, value: T): T[][] {
     return arr
 }
 
+export function get2DCopy<T>(arr: T[][]): T[][] {
+    return arr.map(row => [...row])
+}
+
+export function shuffleArray<T>(array: T[]): T[] {
+    const shuffled = [...array];
+
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+
+    return shuffled;
+}
+
 export function matrixForEach<T>(matrix: T[][], callback: (item: T, x: number, y: number) => void): void {
     for (let y = 0; y < matrix.length; y++) {
         for (let x = 0; x < matrix[y].length; x++) {
