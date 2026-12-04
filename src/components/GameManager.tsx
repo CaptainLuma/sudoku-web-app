@@ -20,30 +20,6 @@ const boardSize = 9
 const maxUndoHistoryLength = 50 
 const maxRedoHistoryLength = 50 
 
-const validBoardString = parseSudokuBoard(`
-    ....8..1.
-    7....1.2.
-    .8...23..
-    ..5...4.9
-    2.1..987.
-    ..9....3.
-    ...69....
-    ....7..83
-    ...4.....
-`)
-
-// const validBoardString = parseSudokuBoard(`
-//     649157832
-//     821396745
-//     375284196
-//     437928561
-//     518763429
-//     296415378
-//     153672984
-//     964831257
-//     78254961.
-// `)
-
 type PencilMode = "digit" | "corner" | "center"
 
 export default function GameManager() {
@@ -58,11 +34,13 @@ export default function GameManager() {
     const changeHistoryRef = useRef<HistoryEntry[]>([])
     const redoHistoryRef = useRef<HistoryEntry[]>([])
     const puzzleSolvedRef = useRef(false)
+    const puzzleGeneratorWorkerRef = useRef<Worker | null>(null)
 
     const [ board, setBoard ] = useState<SudokuBoard>(getEmptyBoard(boardSize))
     const [ highlightedCells, setHighlightedCells ] = useState<boolean[][]>(get2DArray(boardSize, boardSize, false))
     const [ solution, setSolution ] = useState<number[][] | null>(null)
     const [ pencilMode, setPencilMode ] = useState<PencilMode>("digit");
+    const [ isGeneratingPuzzle, setIsGeneratingPuzzle ] = useState(false)
 
     // modals and alerts
     const [ confirmClearModalOpen, setConfirmClearModalOpen ] = useState<boolean>(false)
@@ -98,6 +76,13 @@ export default function GameManager() {
         }
 
         loadSaveData()
+    }, [])
+
+    useEffect(() => {
+        return () => {
+            puzzleGeneratorWorkerRef.current?.terminate()
+            puzzleGeneratorWorkerRef.current = null
+        }
     }, [])
 
     useEffect(() => {
@@ -177,6 +162,49 @@ export default function GameManager() {
         return matrixFilter(highlightedCells, c => c).length
     }
 
+    function generatePuzzle() {
+        const puzzle = generateRandomPuzzle(boardSize, 30)
+
+        if (!puzzle) {
+            addAlert({
+                message: "failed to generate puzzle",
+                type: "danger",
+            })
+            return
+        }
+
+        const puzzleBoard = getEmptyBoard(boardSize)
+        for (let y = 0; y < boardSize; y++) {
+            for (let x = 0; x < boardSize; x++) {
+                puzzleBoard[y][x].value = puzzle[y][x] > 0 ? puzzle[y][x] : null
+                puzzleBoard[y][x].isStatic = puzzle[y][x] > 0
+            }
+        }
+
+        const solveResult = trySolveSudoku(puzzle)
+
+        if (!solveResult.valid) {
+            addAlert({
+                message: "Something went wrong while generating the puzzle. Please try again.",
+                type: "danger"
+            })
+            return
+        }
+
+        // save change history
+        let historyEntry: HistoryEntry = {
+            changes: matrixMap(board, (cell, x, y) => ({ 
+                cellX: x,
+                cellY: y,
+                originalCellState: cell
+            })).flat()
+        }
+        changeHistoryRef.current.push(historyEntry)
+    
+        setBoard(puzzleBoard)
+        setSolution(solveResult.board)
+    }
+
     function setCurrentAsPuzzle(): void {
         if (isBoardEmpty(board)) {
             addAlert({
@@ -229,8 +257,9 @@ export default function GameManager() {
         let boardCopy = produce(board, draft => {
             for (let y = 0; y < draft.length; y++) {
                 for (let x = 0; x < draft[y].length; x++) {
-                    if (draft[y][x].value != null) {
+                    if (board[y][x].value != null) {
                         draft[y][x].isStatic = true
+                        draft[y][x].isIncorrect = false
                     }
                 }
             }
@@ -613,69 +642,21 @@ export default function GameManager() {
             </div>
             <div className={style.buttonGroup}>
                 <button
-                    // onClick={loadPuzzle}
-                >Load Puzzle</button>
+                    className={isGeneratingPuzzle ? style.disabledButton : ""}
+                    disabled={isGeneratingPuzzle}
+                    // onClick={handleGeneratePuzzle}
+                    onClick={() => generatePuzzle()}
+                >Generate puzzle</button>
+
                 <button
                     onClick={setCurrentAsPuzzle}
-                >Set as puzzle</button>
+                >Set current as puzzle</button>
+
                 <button
                     className={solution ? "" : style.disabledButton}
                     disabled={solution == null}
                     onClick={checkPuzzle}
                 >Check answers</button>
-                <button
-                    onClick={() => {
-                        // load valid puzzle (temp)
-                        let filled = getValidFilledSudoku(boardSize)
-                        let nextBoard = getEmptyBoard(boardSize)
-
-                        for (let y = 0; y < boardSize; y++) {
-                            for (let x = 0; x < boardSize; x++) {
-                                nextBoard[y][x].value = filled[y][x] > 0 ? filled[y][x] : null
-                            }
-                        }
-                        
-                        setBoard(nextBoard)
-                        setSolution(null)
-                    }}
-                >Get Filled Grid</button>
-                <button
-                    onClick={() => {
-                        let puzzle = generateRandomPuzzle(boardSize, 30)
-
-                        if (!puzzle) {
-                            addAlert({
-                                message: "Failed to generate puzzle.",
-                                type: "danger"
-                            })
-                            return
-                        }
-
-                        let nextBoard = getEmptyBoard(boardSize)
-
-                        for (let y = 0; y < boardSize; y++) {
-                            for (let x = 0; x < boardSize; x++) {
-                                nextBoard[y][x].value = puzzle[y][x] > 0 ? puzzle[y][x] : null
-                            }
-                        }
-                        
-                        setBoard(nextBoard)
-                        setSolution(null)
-                    }}
-                >Generate Puzzle</button>
-                {/* <button
-                    onClick={() => {
-                        // load valid puzzle (temp)
-                        let validBoard = getEmptyBoard(boardSize)
-                        for (let y = 0; y < boardSize; y++) {
-                            for (let x = 0; x < boardSize; x++) {
-                                validBoard[y][x].value = validBoardString[y][x] > 0 ? validBoardString[y][x] : null
-                            }
-                        }
-                        setBoard(validBoard)
-                        setSolution(null)
-                    }}
-                >Load Valid Puzzle</button> */}
             </div>
             <div className={style.buttonGroup}>
                 

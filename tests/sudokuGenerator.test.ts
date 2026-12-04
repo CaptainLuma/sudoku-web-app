@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { getValidFilledSudoku } from "../src/generator/sudokuGenerator"
+import { generateRandomPuzzle, getValidFilledSudoku } from "../src/generator/sudokuGenerator"
+import { trySolveSudoku } from "../src/solver/sudokuSolver";
 
 describe("getValidFilledSudoku", () => {
     it("should return a non-empty board", () => {
@@ -18,6 +19,25 @@ describe("getValidFilledSudoku", () => {
             }
 
             expect(emptyFound).toBe(false)
+        }
+    })
+})
+
+describe("generateRandomPuzzle", () => {
+    it("should generate a valid puzzle", () => {
+        for (let i = 0; i < 50; i++) {
+            const puzzle = generateRandomPuzzle(9, 35)
+
+            expect(puzzle).not.toBe(null)
+            if (!puzzle) return
+
+            const result = trySolveSudoku(puzzle);
+
+            expect(result.valid, (!result.valid ? result.reason : "")).toBe(true);
+            
+            if (result.valid) {
+                expect(result.board).not.toBeNull();
+            }
         }
     })
 })

@@ -29,6 +29,7 @@ export function getValidFilledSudoku(size: number): number[][] {
 
 export function generateRandomPuzzle(size: number, desiredNumDigits: number, board?: number[][], numDigitsInBoard?: number): number[][] | null {
     if (!board) {
+        // initialize to a completely filled valid board
         board = getValidFilledSudoku(size)
         numDigitsInBoard = size * size
     }
@@ -52,19 +53,24 @@ export function generateRandomPuzzle(size: number, desiredNumDigits: number, boa
 
     for (let i = 0; i < nonEmptyPositionsShuffled.length; i++) {
         // remove digit from board
-        const pos = nonEmptyPositionsShuffled[0]
+        const pos = nonEmptyPositionsShuffled[i]
+        const digitRemoved = boardCopy[pos.y][pos.x]
         boardCopy[pos.y][pos.x] = 0
 
         // check that board is still solvable
         const solveResult = trySolveSudoku(boardCopy, false)
-        if (!solveResult.valid) continue
-
-        const b = generateRandomPuzzle(size, desiredNumDigits, boardCopy, numDigitsInBoard - 1)
-        if (b) {
-            return b
+        if (solveResult.valid) {
+            // continue with this branch
+            const b = generateRandomPuzzle(size, desiredNumDigits, boardCopy, numDigitsInBoard - 1)
+            if (b) {
+                return b
+            }
         }
+
+        // place digit back
+        boardCopy[pos.y][pos.x] = digitRemoved
     }
 
-    // can't reach desired digits
+    // can't reach desired digit count
     return null
 }
