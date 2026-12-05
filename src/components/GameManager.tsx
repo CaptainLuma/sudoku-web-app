@@ -2,11 +2,11 @@ import { useState, useEffect, useRef } from "react"
 import { useWindowKeyboard } from "../hooks/useWindowKeyboard"
 import SudokuBoardDisplay from "./SudokuBoardDisplay";
 import { type HistoryEntry, type SudokuBoard, type Vector2 } from "../models";
-import { checkSolved, getBoardCopy, getEmptyBoard, isBoardEmpty, parseSudokuBoard } from "../sudokuHelpers";
+import { checkSolved, getBoardCopy, getEmptyBoard, isBoardEmpty } from "../sudokuHelpers";
 import { get2DArray, matrixFilter, matrixForEach, matrixMap } from "../arrayHelpers";
 import { produce } from "immer";
 import { trySolveSudoku } from "../solver/sudokuSolver";
-import { generateRandomPuzzle, getValidFilledSudoku } from "../generator/sudokuGenerator";
+import { generateRandomPuzzle } from "../generator/sudokuGenerator";
 import style from "./GameManager.module.css"
 import ConfirmModal from "./ConfirmModal/ConfirmModal";
 import AlertBannerList from "./AlertBannerList/AlertBannerList";
@@ -40,7 +40,6 @@ export default function GameManager() {
     const [ highlightedCells, setHighlightedCells ] = useState<boolean[][]>(get2DArray(boardSize, boardSize, false))
     const [ solution, setSolution ] = useState<number[][] | null>(null)
     const [ pencilMode, setPencilMode ] = useState<PencilMode>("digit");
-    const [ isGeneratingPuzzle, setIsGeneratingPuzzle ] = useState(false)
 
     // modals and alerts
     const [ confirmClearModalOpen, setConfirmClearModalOpen ] = useState<boolean>(false)
@@ -147,13 +146,13 @@ export default function GameManager() {
             await putGame(game)
             await updateSettings(userSettingsRef.current)
             addAlert({
-                message: `game saved. You may close this tab.`,
+                message: `Game saved. You may close this tab.`,
                 type: "success"
             })
         } catch (error) {
             // TODO
             addAlert({
-                message: "an error occured trying to save the game.",
+                message: "An error occured trying to save the game.",
                 type: "danger"
             })
         }
@@ -168,7 +167,7 @@ export default function GameManager() {
 
         if (!puzzle) {
             addAlert({
-                message: "failed to generate puzzle",
+                message: "Failed to generate puzzle",
                 type: "danger",
             })
             return
@@ -608,6 +607,7 @@ export default function GameManager() {
             />
         </div>
 
+        {/* control buttons */}
         <div className={style.controlButtons}>
             <div className={style.buttonGroup}>
                 <button 
@@ -643,9 +643,6 @@ export default function GameManager() {
             </div>
             <div className={style.buttonGroup}>
                 <button
-                    className={isGeneratingPuzzle ? style.disabledButton : ""}
-                    disabled={isGeneratingPuzzle}
-                    // onClick={handleGeneratePuzzle}
                     onClick={() => generatePuzzle()}
                 >Generate puzzle</button>
 

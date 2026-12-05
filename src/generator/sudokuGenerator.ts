@@ -1,7 +1,6 @@
 import { type Vector2 } from "../models"
 import { get2DArray, matrixFilter, shuffleArray, get2DCopy, matrixMap } from "../arrayHelpers"
 import { trySolve, trySolveSudoku } from "../solver/sudokuSolver"
-import { randomInt } from "../helpers"
 
 export function getValidFilledSudoku(size: number): number[][] {
     const emptyBoard = get2DArray(size, size, 0)
