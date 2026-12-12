@@ -1,4 +1,11 @@
+export function tryRemoveElement<T>(array: T[], element: T): boolean {
+    const index = array.indexOf(element);
+    if (index !== -1) {
+        array.splice(index, 1);
+    }
 
+    return index !== -1
+}
 
 export function get2DArray<T>(length: number, height: number, value: T): T[][] {
     const arr: T[][] = []

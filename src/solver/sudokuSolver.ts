@@ -1,5 +1,5 @@
 import { type Vector2 } from "../models";
-import { get2DCopy } from "../arrayHelpers";
+import { get2DArray, get2DCopy, matrixForEach } from "../arrayHelpers";
 
 const allDigits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 // numbers less than 1 are considered empty
@@ -16,6 +16,13 @@ type TrySolveResult = {
     reason: "contains conflicting digits"
     conflictingDigits: Vector2[]
     board?: number[][]
+}
+
+interface cellData {
+    value: number,
+    possibleDigits: Set<number>,
+    x: number,
+    y: number
 }
 
 /**
@@ -38,7 +45,7 @@ export function trySolveSudoku(board: number[][], checkInitialDigits = true): Tr
                 boardCopy[y][x] = 0
                 const possibleDigits = getPossibleDigitsForCell(boardCopy, x, y)
 
-                if (!possibleDigits.includes(digit)) {
+                if (!possibleDigits.has(digit)) {
                     conflictingDigits.push({x: x, y: y})
                 }
 
@@ -73,31 +80,79 @@ export function trySolveSudoku(board: number[][], checkInitialDigits = true): Tr
  * @param rowStart the row to begin searching at (leave blank unless calling from self)
  * @returns a valid result and the solution if only one solution was found, or a non-valid result if multiple or no solutions were found
  */
-export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: number, checkMultipleSolutions: boolean): TrySolveResult {
-    for (let i = startIndex; i < cellOrder.length; i++) {
-        const pos = cellOrder[i]
+export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: number, checkMultipleSolutions: boolean, emptyCellsData?: cellData[], lastSolvedCell?: Vector2): TrySolveResult {
+    let emptyCells: cellData[] = []
+    if (!emptyCellsData) {
+        for (let i = startIndex; i < cellOrder.length; i++) {
+            const pos = cellOrder[i]
 
-        if (board[pos.y][pos.x] > 0) continue // skip filled cells
-            
-        // recursively attempt to solve this digit
-        const possibleDigits = getPossibleDigitsForCell(board, pos.x, pos.y)
+            if (board[pos.y][pos.x] > 0) continue // skip filled cells
 
-        if (possibleDigits.length == 0) {
-            // no possible digits for this cell. Board is invalid
-            return {
-                valid: false,
-                reason: "no solution",
-                board: board
+            const possibleDigits = getPossibleDigitsForCell(board, pos.x, pos.y)
+
+            if (possibleDigits.size == 0) {
+                // no possible digits for this cell. Board is invalid
+                return {
+                    valid: false,
+                    reason: "no solution",
+                    board: board
+                }
             }
+
+            emptyCells.push({
+                value: board[pos.y][pos.x],
+                possibleDigits: possibleDigits,
+                x: pos.x,
+                y: pos.y
+            })
+        }
+    } else {
+        if (!lastSolvedCell) {
+            throw new Error("Must provide the last solved cell if emptyCellData is provided")
         }
 
+        // remove the last solved cell from the emptyCells array, and perform a deep copy
+        emptyCells = emptyCellsData
+            .filter(cell => cell.x !== lastSolvedCell.x || cell.y !== lastSolvedCell.y)
+            .map(cell => ({
+                ...cell,
+                possibleDigits: new Set(cell.possibleDigits)
+            }))
+
+        const seenCells = getCellsSeenByCell(board.length, lastSolvedCell.x, lastSolvedCell.y)
+
+        // update the possible digits ONLY for the cells seen by the last solved cell
+        for (const cell of emptyCells) {
+            if (seenCells[cell.y][cell.x]) {
+                // cell.possibleDigits = cell.possibleDigits.filter(d => d != board[lastSolvedCell.y][lastSolvedCell.x])
+                cell.possibleDigits.delete(board[lastSolvedCell.y][lastSolvedCell.x])
+                if (cell.possibleDigits.size == 0) {
+                    // no possible digits for this cell. Board is invalid
+                    return {
+                        valid: false,
+                        reason: "no solution",
+                        board: board
+                    }
+                }
+            }
+        }
+    }
+ 
+    // sort from fewest possible digits to most
+    emptyCells.sort(
+        (a, b) => a.possibleDigits.size - b.possibleDigits.size
+    );
+
+    for (let i = 0; i < emptyCells.length; i++) {
+        const cellData = emptyCells[i]
+
         let validResult: TrySolveResult | null = null
-        for (let digit of possibleDigits) {
+        for (let digit of cellData.possibleDigits) {
             let boardCopy = get2DCopy(board)
 
-            boardCopy[pos.y][pos.x] = digit
+            boardCopy[cellData.y][cellData.x] = digit
             
-            let result = trySolve(boardCopy, cellOrder, startIndex, checkMultipleSolutions)
+            let result = trySolve(boardCopy, cellOrder, startIndex, checkMultipleSolutions, emptyCells, { x: cellData.x, y: cellData.y })
 
             if (result.valid == false && result.reason == "multiple solutions found") {
                 // if multiple solutions are found, return early to avoid potentially scouting through 1000's of solutions
@@ -106,7 +161,7 @@ export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: nu
 
             if (result.valid) {
                 if (!checkMultipleSolutions)
-                    return result
+                    return result // return the valid result immediately if not checking mult solutions
 
                 if (validResult != null) {
                     // multiple solutions found
@@ -132,62 +187,61 @@ export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: nu
         }
     }
 
-    // no empty cells, board is solved
+    // no empty cells, board is complete
     return {
         valid: true,
         board: board
     }
 }
 
-export function getPossibleDigitsForCell(board: number[][], x: number, y: number): number[] {
+export function getPossibleDigitsForCell(board: number[][], x: number, y: number): Set<number> {
     // get possible values for this cell
-    const digitsInRow = getDigitsInRow(board, y)
-    const digitsInCol = getDigitsInColumn(board, x)
-    const digitsInBox = getDigitsInBox(board, x, y)
-    const seenDigits = new Set([ ...digitsInRow, ...digitsInCol, ...digitsInBox ])
-    
+    const seenCells = getCellsSeenByCell(board.length, x, y)
+
+    const seenDigits: Set<number> = new Set()
+    matrixForEach(seenCells, (cellIsSeen, x, y) => {
+        // if this cell is seen and the cell contains a digit,
+        if (cellIsSeen && board[y][x] > 0) {
+            seenDigits.add(board[y][x])
+        }
+    })
+
     let possibleDigits = allDigits.filter(d => !seenDigits.has(d))
 
-    return possibleDigits
+    return new Set(possibleDigits)
 }
 
-export function getDigitsInRow(board: number[][], y: number): Set<number> {
-    const digitsFound = new Set<number>()
+const seenCellsCache = new Map<string, boolean[][]>();
+export function getCellsSeenByCell(boardSize: number, cellXPos: number, cellYPos: number): boolean[][] {
+    const key = `${boardSize},${cellXPos},${cellYPos}`;
 
-    for (let x = 0; x < board[y].length; x++) {
-        if (board[y][x] >= 1) {
-            digitsFound.add(board[y][x])
-        }
+    if (seenCellsCache.has(key)) {
+        return seenCellsCache.get(key)!;
     }
 
-    return digitsFound
-}
+    const seenCells: boolean[][] = get2DArray(boardSize, boardSize, false)
 
-export function getDigitsInColumn(board: number[][], x: number): Set<number> {
-    const digitsFound = new Set<number>()
-
-    for (let y = 0; y < board.length; y++) {
-        if (board[y][x] >= 1) {
-            digitsFound.add(board[y][x])
-        }
+    // row
+    for (let x = 0; x < boardSize; x++) {
+        seenCells[cellYPos][x] = true
     }
 
-    return digitsFound
-}
+    // column
+    for (let y = 0; y < boardSize; y++) {
+        seenCells[y][cellXPos] = true
+    }
 
-export function getDigitsInBox(board: number[][], cellXPos: number, cellYPos: number): Set<number> {
-    const digitsFound = new Set<number>()
-
+    // box
     const boxY = cellYPos - cellYPos % 3
     const boxX = cellXPos - cellXPos % 3
 
     for (let y = boxY; y < boxY + 3; y++) {
         for (let x = boxX; x < boxX + 3; x++) {
-            if (board[y][x] >= 1) {
-                digitsFound.add(board[y][x])
-            }
+            seenCells[y][x] = true
         }
     }
 
-    return digitsFound
+    seenCellsCache.set(key, seenCells);
+
+    return seenCells
 }
