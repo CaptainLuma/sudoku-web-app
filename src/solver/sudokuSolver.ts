@@ -18,7 +18,7 @@ type TrySolveResult = {
     board?: number[][]
 }
 
-interface cellData {
+interface CellData {
     value: number,
     possibleDigits: Set<number>,
     x: number,
@@ -80,8 +80,8 @@ export function trySolveSudoku(board: number[][], checkInitialDigits = true): Tr
  * @param rowStart the row to begin searching at (leave blank unless calling from self)
  * @returns a valid result and the solution if only one solution was found, or a non-valid result if multiple or no solutions were found
  */
-export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: number, checkMultipleSolutions: boolean, emptyCellsData?: cellData[], lastSolvedCell?: Vector2): TrySolveResult {
-    let emptyCells: cellData[] = []
+export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: number, checkMultipleSolutions: boolean, emptyCellsData?: CellData[], indexOfLastSolve?: number): TrySolveResult {
+    let emptyCells: CellData[] = []
     if (!emptyCellsData) {
         for (let i = startIndex; i < cellOrder.length; i++) {
             const pos = cellOrder[i]
@@ -107,17 +107,21 @@ export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: nu
             })
         }
     } else {
-        if (!lastSolvedCell) {
-            throw new Error("Must provide the last solved cell if emptyCellData is provided")
+        if (indexOfLastSolve == undefined) {
+            throw new Error("Must provide the index of the last solved cell if emptyCellData is provided")
         }
 
-        // remove the last solved cell from the emptyCells array, and perform a deep copy
+        const lastSolvedCell = emptyCellsData[indexOfLastSolve]
+
+        // perform a deep copy
         emptyCells = emptyCellsData
-            .filter(cell => cell.x !== lastSolvedCell.x || cell.y !== lastSolvedCell.y)
             .map(cell => ({
                 ...cell,
                 possibleDigits: new Set(cell.possibleDigits)
             }))
+
+        // remove the last solved cell from the emptyCells array
+        emptyCells.splice(indexOfLastSolve, 1);
 
         const seenCells = getCellsSeenByCell(board.length, lastSolvedCell.x, lastSolvedCell.y)
 
@@ -152,7 +156,7 @@ export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: nu
 
             boardCopy[cellData.y][cellData.x] = digit
             
-            let result = trySolve(boardCopy, cellOrder, startIndex, checkMultipleSolutions, emptyCells, { x: cellData.x, y: cellData.y })
+            let result = trySolve(boardCopy, cellOrder, startIndex + 1, checkMultipleSolutions, emptyCells, i)
 
             if (result.valid == false && result.reason == "multiple solutions found") {
                 // if multiple solutions are found, return early to avoid potentially scouting through 1000's of solutions
