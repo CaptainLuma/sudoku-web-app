@@ -38,7 +38,8 @@ export function shuffleArray<T>(array: T[]): T[] {
 
 export function matrixForEach<T>(matrix: T[][], callback: (item: T, x: number, y: number) => void): void {
     for (let y = 0; y < matrix.length; y++) {
-        for (let x = 0; x < matrix[y].length; x++) {
+        const width = matrix[y].length
+        for (let x = 0; x < width; x++) {
             callback(matrix[y][x], x, y)
         }
     }
@@ -48,7 +49,8 @@ export function matrixMap<T, TOut>(matrix: T[][], callback: (item: T, x: number,
     const mapped: TOut[][] = []
     for (let y = 0; y < matrix.length; y++) {
         mapped.push([])
-        for (let x = 0; x < matrix[y].length; x++) {
+        const width = matrix[y].length
+        for (let x = 0; x < width; x++) {
             mapped[y].push(callback(matrix[y][x], x, y))
         }
     }
@@ -58,7 +60,8 @@ export function matrixMap<T, TOut>(matrix: T[][], callback: (item: T, x: number,
 export function matrixFilter<T>(matrix: T[][], callback: (item: T, x: number, y: number) => boolean): T[] {
     const filtered: T[] = []
     for (let y = 0; y < matrix.length; y++) {
-        for (let x = 0; x < matrix[y].length; x++) {
+        const width = matrix[y].length
+        for (let x = 0; x < width; x++) {
             if (callback(matrix[y][x], x, y)) {
                 filtered.push(matrix[y][x])
             }

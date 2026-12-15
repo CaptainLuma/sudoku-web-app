@@ -13,7 +13,7 @@ type SudokuCell = {
 
 export type SudokuBoard = SudokuCell[][]
 
-interface CellChange {
+export interface CellChange {
     cellX: number,
     cellY: number,
     originalCellState: SudokuCell
@@ -21,4 +21,5 @@ interface CellChange {
 
 export type HistoryEntry = {
     changes: CellChange[]
+    changeType: "digit" | "corner" | "center" | "hybrid" // the type of change that was made (NOT the original state)
 }

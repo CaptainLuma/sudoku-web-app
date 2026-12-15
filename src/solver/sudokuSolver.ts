@@ -80,6 +80,17 @@ export function trySolveSudoku(board: number[][], checkInitialDigits = true): Tr
  * @param rowStart the row to begin searching at (leave blank unless calling from self)
  * @returns a valid result and the solution if only one solution was found, or a non-valid result if multiple or no solutions were found
  */
+
+/**
+ * Attempts to solves a sudoku board. Assumes the incoming board doesn't already have conflicting digits
+ * @param board the board to be solved (is not modified)
+ * @param cellOrder the order in which to traverse the cells
+ * @param startIndex the index 
+ * @param checkMultipleSolutions 
+ * @param emptyCellsData 
+ * @param indexOfLastSolve 
+ * @returns 
+ */
 export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: number, checkMultipleSolutions: boolean, emptyCellsData?: CellData[], indexOfLastSolve?: number): TrySolveResult {
     let emptyCells: CellData[] = []
     if (!emptyCellsData) {

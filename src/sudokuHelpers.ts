@@ -28,7 +28,7 @@ export function getBoardCopy(board: SudokuBoard): SudokuBoard {
             copy[y].push({
                 value: board[y][x].value,
                 isStatic: board[y][x].isStatic,
-                isIncorrect: false,
+                isIncorrect: board[y][x].isIncorrect,
                 cornerPencilMarks: new Set(board[y][x].cornerPencilMarks),
                 centerPencilMarks: new Set(board[y][x].centerPencilMarks)
             })

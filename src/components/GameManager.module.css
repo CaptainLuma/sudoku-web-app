@@ -97,3 +97,16 @@ button {
 .inactivePencilButton {
     border: 2px solid rgba(0, 0, 0, 0);
 } */
+
+.settingsButton {
+    padding: 0px;
+    border: none;
+    background-color: transparent;
+    margin: 0px;
+}
+
+.settingsButton svg {
+    width: auto;
+    height: 30px;
+    color: var(--third-text-color);
+}

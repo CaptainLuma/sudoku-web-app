@@ -24,9 +24,9 @@ describe("getValidFilledSudoku", () => {
 })
 
 describe("generateRandomPuzzle", () => {
-    it("should generate a valid puzzle", () => {
+    it("should generate a valid puzzle with 30 digits", () => {
         for (let i = 0; i < 50; i++) {
-            const puzzle = generateRandomPuzzle(9, 35)
+            const puzzle = generateRandomPuzzle(9, 30)
 
             expect(puzzle).not.toBe(null)
             if (!puzzle) return
@@ -38,6 +38,21 @@ describe("generateRandomPuzzle", () => {
             if (result.valid) {
                 expect(result.board).not.toBeNull();
             }
+        }
+    })
+
+    it("should generate a valid puzzle with 25 digits", () => {
+        const puzzle = generateRandomPuzzle(9, 25)
+
+        expect(puzzle).not.toBe(null)
+        if (!puzzle) return
+
+        const result = trySolveSudoku(puzzle);
+
+        expect(result.valid, (!result.valid ? result.reason : "")).toBe(true);
+        
+        if (result.valid) {
+            expect(result.board).not.toBeNull();
         }
     })
 })
