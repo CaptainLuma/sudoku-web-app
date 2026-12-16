@@ -12,4 +12,6 @@ export interface Game {
 
 export interface Settings {
     currentGameID: string
+    autoCheckAnswers: boolean
+    autoSave: boolean
 }
