@@ -39,7 +39,7 @@ export default function SettingsPage({ onClose }: Props) {
             </div>
             <hr />
             <div className={style.content}>
-                <div className={style.settingGroup}>
+                {/* <div className={style.settingGroup}>
                     <SwitchInput 
                         checked={settingsContext.settings.autoSave}
                         onChange={(value) => settingsContext.setSettings(currentSettings => {
@@ -52,7 +52,7 @@ export default function SettingsPage({ onClose }: Props) {
                         })}
                     />
                     <p>Auto Save</p>
-                </div>
+                </div> */}
                 <div className={style.settingGroup}>
                     <SwitchInput 
                         checked={settingsContext.settings.autoCheckAnswers}
