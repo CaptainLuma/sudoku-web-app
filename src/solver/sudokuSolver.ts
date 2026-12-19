@@ -1,5 +1,5 @@
 import { type Vector2 } from "../models";
-import { get2DArray, get2DCopy, matrixForEach } from "../arrayHelpers";
+import { get2DArray, get2DCopy, matrixForEach, shuffleArray } from "../arrayHelpers";
 
 const allDigits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const maxSolveCalls = 10000;
@@ -169,7 +169,7 @@ export function trySolve(board: number[][], checkMultipleSolutions: boolean, emp
         const cellData = emptyCells[i]
 
         let validResult: TrySolveResult | null = null
-        for (let digit of cellData.possibleDigits) {
+        for (let digit of shuffleArray([ ...cellData.possibleDigits])) { // digits must be shuffled if used for generation
             let boardCopy = get2DCopy(board)
 
             boardCopy[cellData.y][cellData.x] = digit
@@ -260,7 +260,6 @@ export function getCellsSeenByCell(boardSize: number, cellXPos: number, cellYPos
     // box
     const boxY = cellYPos - cellYPos % 3
     const boxX = cellXPos - cellXPos % 3
-
     for (let y = boxY; y < boxY + 3; y++) {
         for (let x = boxX; x < boxX + 3; x++) {
             seenCells[y][x] = true
