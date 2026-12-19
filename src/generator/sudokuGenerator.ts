@@ -26,10 +26,10 @@ export function getValidFilledSudoku(size: number): number[][] {
     return result.board
 }
 
-export function generateRandomPuzzle(size: number, desiredNumDigits: number, board?: number[][], numDigitsInBoard?: number): number[][] | null {
-    if (desiredNumDigits < 25) {
-        throw new Error("this function hasn't been optimized for puzzle with less then 25 given digits.")
-    }
+export function generateRandomPuzzle(size: number, desiredNumDigits: number = 0, board?: number[][], numDigitsInBoard?: number): number[][] | null {
+    // if (desiredNumDigits < 25) {
+    //     throw new Error("this function hasn't been optimized for puzzle with less then 25 given digits.")
+    // }
 
     if (!board) {
         // initialize to a completely filled valid board
@@ -74,6 +74,6 @@ export function generateRandomPuzzle(size: number, desiredNumDigits: number, boa
         boardCopy[pos.y][pos.x] = digitRemoved
     }
 
-    // can't reach desired digit count
-    return null
+    // can't reach desired digit count. Return this board
+    return boardCopy
 }

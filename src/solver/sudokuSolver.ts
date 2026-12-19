@@ -2,6 +2,7 @@ import { type Vector2 } from "../models";
 import { get2DArray, get2DCopy, matrixForEach } from "../arrayHelpers";
 
 const allDigits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const maxSolveCalls = 10000;
 // numbers less than 1 are considered empty
 
 type TrySolveResult = {
@@ -16,6 +17,9 @@ type TrySolveResult = {
     reason: "contains conflicting digits"
     conflictingDigits: Vector2[]
     board?: number[][]
+} | {
+    valid: false
+    reason: "max calls exceeded"
 }
 
 interface CellData {
@@ -91,7 +95,19 @@ export function trySolveSudoku(board: number[][], checkInitialDigits = true): Tr
  * @param indexOfLastSolve 
  * @returns 
  */
-export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: number, checkMultipleSolutions: boolean, emptyCellsData?: CellData[], indexOfLastSolve?: number): TrySolveResult {
+export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: number, checkMultipleSolutions: boolean, emptyCellsData?: CellData[], indexOfLastSolve?: number, totalCalls?: { current: number }): TrySolveResult {
+    if (totalCalls) {
+        totalCalls.current++
+        if (totalCalls.current > maxSolveCalls) {
+            return {
+                valid: false,
+                reason: "max calls exceeded"
+            }
+        }
+    } else {
+        totalCalls = { current: 1 }
+    }
+
     let emptyCells: CellData[] = []
     if (!emptyCellsData) {
         for (let i = startIndex; i < cellOrder.length; i++) {
@@ -167,7 +183,11 @@ export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: nu
 
             boardCopy[cellData.y][cellData.x] = digit
             
-            let result = trySolve(boardCopy, cellOrder, startIndex + 1, checkMultipleSolutions, emptyCells, i)
+            let result = trySolve(boardCopy, cellOrder, startIndex + 1, checkMultipleSolutions, emptyCells, i, totalCalls)
+
+            if (result.valid == false && result.reason == "max calls exceeded") {
+                return result
+            }
 
             if (result.valid == false && result.reason == "multiple solutions found") {
                 // if multiple solutions are found, return early to avoid potentially scouting through 1000's of solutions

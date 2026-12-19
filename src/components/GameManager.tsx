@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useContext } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useWindowKeyboard } from "../hooks/useWindowKeyboard"
 import SudokuBoardDisplay from "./SudokuBoardDisplay";
 import { type CellChange, type HistoryEntry, type SudokuBoard, type Vector2 } from "../models";
@@ -11,11 +11,10 @@ import style from "./GameManager.module.css"
 import ConfirmModal from "./ConfirmModal/ConfirmModal";
 import AlertBannerList from "./AlertBannerList/AlertBannerList";
 import { AnimatePresence } from "motion/react";
-import { getSettings, updateSettings } from "../db/settings";
 import { getGame, putGame } from "../db/games";
-import { type Game, type Settings } from "../db/models";
+import { type Game } from "../db/models";
 import { useAlerts } from "../hooks/useAlerts";
-import { SettingsContext, useSettingsContext } from "../contexts/SettingsProvider";
+import { useSettingsContext } from "../contexts/SettingsProvider";
 
 const boardSize = 9
 const maxUndoHistoryLength = 50 
@@ -39,14 +38,14 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
     const ctrlDownRef = useRef(false)
     const cellMouseIsOverRef = useRef<Vector2 | null>(null)
     const highlightModeRef = useRef<"highlight" | "erase">("highlight")
-    const lastChangeTypeRef = useRef<PencilMode | "hybrid">("digit")
-    const userSettingsRef = useRef<Settings | null>(null)
+    const lastChangeTypeRef = useRef<PencilMode | "hybrid">("digit") // is used to determine when to check the puzzle (potentialy could be removed for simplicity)
     const changeHistoryRef = useRef<HistoryEntry[]>([])
     const redoHistoryRef = useRef<HistoryEntry[]>([])
     const puzzleSolvedRef = useRef(false)
     // const automaticChecks = useRef(false)
     const currentBoardHasBeenChecked = useRef(false)
     const settingsLoaded = useRef(false)
+    const userMadeChanges = useRef(false)
 
     const [ board, setBoard ] = useState<SudokuBoard>(getEmptyBoard(boardSize))
     const [ highlightedCells, setHighlightedCells ] = useState<boolean[][]>(get2DArray(boardSize, boardSize, false))
@@ -57,6 +56,7 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
     const [ confirmClearModalOpen, setConfirmClearModalOpen ] = useState<boolean>(false)
     const [ winModalOpen, setwinModalOpen ] = useState<boolean>(false)
     const [ confirmSetPuzzleModalOpen, setConfirmSetPuzzleModalOpen ] = useState<boolean>(false)
+    const [ confirmGenerateModalOpen, setConfirmGenerateModalOpen ] = useState<boolean>(false)
     // const [ alerts, setAlerts ] = useState<AlertState[]>([])
     const { alerts, addAlert } = useAlerts()
 
@@ -171,8 +171,14 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
         return matrixFilter(highlightedCells, c => c).length
     }
 
-    function generatePuzzle() {
-        const puzzle = generateRandomPuzzle(boardSize, 25)
+    function generatePuzzle(forceGenerate?: boolean) {
+        if (userMadeChanges.current && !forceGenerate) {
+            // the user has made changes. Confirm with the user before overriding them
+            setConfirmGenerateModalOpen(true)
+            return
+        }
+
+        const puzzle = generateRandomPuzzle(boardSize)
 
         if (!puzzle) {
             addAlert({
@@ -213,6 +219,10 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
     
         setBoard(puzzleBoard)
         setSolution(solveResult.board)
+
+        lastChangeTypeRef.current = "digit"
+        currentBoardHasBeenChecked.current = false
+        userMadeChanges.current = false
     }
 
     function setCurrentAsPuzzle(): void {
@@ -242,6 +252,11 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
             } else if (result.reason == "contains conflicting digits") {
                 addAlert({
                     message: "Could not set the puzzle because it has conflicting digits.",
+                    type: "danger"
+                })
+            } else if (result.reason == "max calls exceeded") {
+                addAlert({
+                    message: "Could not set the puzzle because it could not be solved.",
                     type: "danger"
                 })
             } else {
@@ -555,6 +570,7 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
 
             lastChangeTypeRef.current = changeType
             currentBoardHasBeenChecked.current = false
+            userMadeChanges.current = true
         }
     }
 
@@ -661,6 +677,8 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
         setSolution(null)
 
         currentBoardHasBeenChecked.current = false
+        lastChangeTypeRef.current = "digit"
+        userMadeChanges.current = false
     }
 
     return (<div 
@@ -768,7 +786,7 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
         {/* modals */}
         <AnimatePresence>
             {confirmClearModalOpen && <ConfirmModal
-                key="clear"
+                key="confirmClear"
                 message="Are you sure you want to clear the board?"
                 onYes={() => {
                     clearBoard()
@@ -790,7 +808,7 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
             />}
 
             {confirmSetPuzzleModalOpen && <ConfirmModal
-                key="setPuzzle"
+                key="confirmSetPuzzle"
                 message="A Puzzle has already been set. Do you want to set it again."
                 onYes={() => {
                     setCurrentAsPuzzle()
@@ -798,6 +816,19 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
                 }}
                 onNo={() => {
                     setConfirmSetPuzzleModalOpen(false)
+                }}
+            />}
+
+            {confirmGenerateModalOpen && <ConfirmModal 
+                key="confirmGenerate"
+                message="Unsaved Changes"
+                subMessage="Do you wish to discard your changes and generate a new puzzle?"
+                onYes={() => {
+                    generatePuzzle(true)
+                    setConfirmGenerateModalOpen(false)
+                }}
+                onNo={() => {
+                    setConfirmGenerateModalOpen(false)
                 }}
             />}
         </AnimatePresence>
