@@ -75,27 +75,18 @@ export function trySolveSudoku(board: number[][], checkInitialDigits = true): Tr
     }
 
     // the initial puzzle has been verified, now check if there is only one solution
-    return trySolve(boardCopy, positions, 0, true)
+    return trySolve(boardCopy, true)
 }
 
 /**
- * Attempts to solves a sudoku board. Assumes the incoming board doesn't already have conflicting digits
+ * Attempts to solves a sudoku board. Assumes the incoming board doesn't already have conflicting digits.
  * @param board the board to be solved (is not modified)
- * @param rowStart the row to begin searching at (leave blank unless calling from self)
- * @returns a valid result and the solution if only one solution was found, or a non-valid result if multiple or no solutions were found
+ * @param checkMultipleSolutions if true, returns invalid if there are multiple solutions, else it returns the first solution it finds.
+ * @param emptyCellsData the empty cells in the board (used for recursion optimization)
+ * @param indexOfLastSolve the index of the last solved digit in the emptyCellsData array.
+ * @returns a result containing the solved board if the initial board was found to be valid. Else the reason why the initial board could not be solved.
  */
-
-/**
- * Attempts to solves a sudoku board. Assumes the incoming board doesn't already have conflicting digits
- * @param board the board to be solved (is not modified)
- * @param cellOrder the order in which to traverse the cells
- * @param startIndex the index 
- * @param checkMultipleSolutions 
- * @param emptyCellsData 
- * @param indexOfLastSolve 
- * @returns 
- */
-export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: number, checkMultipleSolutions: boolean, emptyCellsData?: CellData[], indexOfLastSolve?: number, totalCalls?: { current: number }): TrySolveResult {
+export function trySolve(board: number[][], checkMultipleSolutions: boolean, emptyCellsData?: CellData[], indexOfLastSolve?: number, totalCalls?: { current: number }): TrySolveResult {
     if (totalCalls) {
         totalCalls.current++
         if (totalCalls.current > maxSolveCalls) {
@@ -110,28 +101,28 @@ export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: nu
 
     let emptyCells: CellData[] = []
     if (!emptyCellsData) {
-        for (let i = startIndex; i < cellOrder.length; i++) {
-            const pos = cellOrder[i]
+        for (let y = 0; y < board.length; y++) {
+            for (let x = 0; x < board[y].length; x++) {
+                if (board[y][x] > 0) continue // skip filled cells
 
-            if (board[pos.y][pos.x] > 0) continue // skip filled cells
+                const possibleDigits = getPossibleDigitsForCell(board, x, y)
 
-            const possibleDigits = getPossibleDigitsForCell(board, pos.x, pos.y)
-
-            if (possibleDigits.size == 0) {
-                // no possible digits for this cell. Board is invalid
-                return {
-                    valid: false,
-                    reason: "no solution",
-                    board: board
+                if (possibleDigits.size == 0) {
+                    // no possible digits for this cell. Board is invalid
+                    return {
+                        valid: false,
+                        reason: "no solution",
+                        board: board
+                    }
                 }
-            }
 
-            emptyCells.push({
-                value: board[pos.y][pos.x],
-                possibleDigits: possibleDigits,
-                x: pos.x,
-                y: pos.y
-            })
+                emptyCells.push({
+                    value: board[y][x],
+                    possibleDigits: possibleDigits,
+                    x: x,
+                    y: y
+                })
+            }
         }
     } else {
         if (indexOfLastSolve == undefined) {
@@ -183,7 +174,7 @@ export function trySolve(board: number[][], cellOrder: Vector2[], startIndex: nu
 
             boardCopy[cellData.y][cellData.x] = digit
             
-            let result = trySolve(boardCopy, cellOrder, startIndex + 1, checkMultipleSolutions, emptyCells, i, totalCalls)
+            let result = trySolve(boardCopy, checkMultipleSolutions, emptyCells, i, totalCalls)
 
             if (result.valid == false && result.reason == "max calls exceeded") {
                 return result

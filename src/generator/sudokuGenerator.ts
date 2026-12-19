@@ -4,20 +4,8 @@ import { trySolve, trySolveSudoku } from "../solver/sudokuSolver"
 
 export function getValidFilledSudoku(size: number): number[][] {
     const emptyBoard = get2DArray(size, size, 0)
-    
-    const positions: Vector2[][] = []
-    for (let y = 0; y < size; y++) {
-        positions.push([])
-        for (let x = 0; x < size; x++) {
-            positions[y].push({x: x, y: y})
-        }
-    }
-    const positionsInRandomOrder: Vector2[][] = []
-    for (let y = 0; y < size; y++) {
-        positionsInRandomOrder[y] = shuffleArray(positions[y])
-    }
 
-    const result = trySolve(emptyBoard, positionsInRandomOrder.flat(), 0, false)
+    const result = trySolve(emptyBoard, false)
 
     if (result.valid == false) {
         throw new Error("Failed to create valid filled sudoku grid. Reason: " + result.reason)
@@ -27,10 +15,6 @@ export function getValidFilledSudoku(size: number): number[][] {
 }
 
 export function generateRandomPuzzle(size: number, desiredNumDigits: number = 0, board?: number[][], numDigitsInBoard?: number): number[][] | null {
-    // if (desiredNumDigits < 25) {
-    //     throw new Error("this function hasn't been optimized for puzzle with less then 25 given digits.")
-    // }
-
     if (!board) {
         // initialize to a completely filled valid board
         board = getValidFilledSudoku(size)
