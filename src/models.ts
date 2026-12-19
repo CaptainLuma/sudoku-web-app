@@ -22,4 +22,5 @@ export interface CellChange {
 export type HistoryEntry = {
     changes: CellChange[]
     changeType: "digit" | "corner" | "center" | "hybrid" // the type of change that was made (NOT the original state)
+    solution: number[][] | null
 }

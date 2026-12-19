@@ -213,7 +213,8 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
                 cellY: y,
                 originalCellState: cell,
             })).flat(),
-            changeType: "hybrid"
+            changeType: "hybrid",
+            solution: solution
         }
         changeHistoryRef.current.push(historyEntry)
     
@@ -422,7 +423,8 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
 
         const redoEntry: HistoryEntry = {
             changes: [],
-            changeType: reversion.changeType
+            changeType: reversion.changeType,
+            solution: solution
         }
 
         setBoard(produce(board, draft => {
@@ -437,6 +439,7 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
                 draft[change.cellY][change.cellX] = change.originalCellState
             })
         }))
+        setSolution(reversion.solution)
 
         // save redo history
         redoHistoryRef.current.push(redoEntry)
@@ -457,7 +460,8 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
 
         const undoEntry: HistoryEntry = {
             changes: [],
-            changeType: reversion.changeType
+            changeType: reversion.changeType,
+            solution: solution
         }
 
         setBoard(produce(board, draft => {
@@ -472,6 +476,7 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
                 draft[change.cellY][change.cellX] = change.originalCellState
             })
         }))
+        setSolution(reversion.solution)
 
         // save undo history
         changeHistoryRef.current.push(undoEntry)
@@ -560,7 +565,8 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
             const changeType = pencilMode
             const historyEntry: HistoryEntry = {
                 changes: changes,
-                changeType: pencilMode
+                changeType: pencilMode,
+                solution: solution
             }
             changeHistoryRef.current.push(historyEntry)
             redoHistoryRef.current = []
@@ -668,7 +674,8 @@ export default function GameManager({ onSettingsButtonPressed }: Props) {
                     originalCellState: cell
                 }
             }).flat(),
-            changeType: "hybrid"
+            changeType: "hybrid",
+            solution: solution
         }
         changeHistoryRef.current.push(change)
 
